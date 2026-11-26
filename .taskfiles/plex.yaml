@@ -10,6 +10,13 @@
 #      Plex Web -> any item -> ... -> Get Info -> View XML -> X-Plex-Token in the URL,
 #      or PlexOnlineToken in Preferences.xml in the Plex config dir.
 #   3. task plex:inventory           # read-only snapshot to tmp/plex/inventory.json
+#
+# Changes: write a plan (format in scripts/plex/apply.py) to tmp/plex/plan.yaml, then
+#   task plex:plan                   # dry run
+#   task plex:apply                  # apply
+# Plans and snapshots stay in gitignored tmp/ because this repo is public.
+# Collections are smart and keyed off labels, so after the first run just label new
+# titles in Plex (Edit -> Tags -> Labels) and the collections update themselves.
 version: "3"
 
 vars:
@@ -40,6 +47,19 @@ tasks:
     cmds:
       - mkdir -p {{.PLEX_OUT_DIR}}
       - uv run {{.PLEX_SCRIPTS_DIR}}/inventory.py {{.PLEX_OUT_DIR}}/inventory.json
-    preconditions:
+    preconditions: &config
       - sh: test -f {{.PLEXAPI_CONFIG}}
         msg: Missing {{.PLEXAPI_CONFIG}}; run task plex:setup
+
+  plan:
+    desc: Dry run a change plan, eg "task plex:plan PLAN=tmp/plex/plan.yaml"
+    cmd: uv run {{.PLEX_SCRIPTS_DIR}}/apply.py {{.PLAN}}
+    vars: &plan
+      PLAN: '{{.PLAN | default (print .PLEX_OUT_DIR "/plan.yaml")}}'
+    preconditions: *config
+
+  apply:
+    desc: Apply a change plan (run plex:plan first)
+    cmd: uv run {{.PLEX_SCRIPTS_DIR}}/apply.py {{.PLAN}} --apply
+    vars: *plan
+    preconditions: *config

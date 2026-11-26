@@ -1,0 +1,125 @@
+# /// script
+# dependencies = ["plexapi==4.18.0", "pyyaml"]
+# ///
+"""Apply a Plex change plan. Dry run unless --apply. Run via `task plex:plan` / `task plex:apply`.
+
+Plan YAML (ids are ratingKeys from `task plex:inventory`); every section is optional and idempotent:
+
+  rematch:            # re-match to the library's agent; uses the top candidate, or the pinned guid
+    10165: {title: Ronaldo, year: 2015}
+    56304: {title: Star Wars Episode VII, guid: "plex://movie/5d7769a9594b2b001e6a6b7e"}
+  titles:             # sets and locks title, sort title drops a leading The/A/An
+    9419: Brother Bear
+  remove_genres:
+    71536: [";"]
+  content_ratings:
+    10326: TV-G
+  labels:             # add labels (existing labels are kept)
+    christmas: [9549, 10090]
+  delete_collections: [61017]   # media is untouched
+  smart_collections:  # created, or filters updated if it exists
+    - library: Movies
+      title: Kids Christmas
+      filters: {and: [{label: christmas}, {label: kids}]}
+      sort: titleSort
+"""
+
+import re
+import sys
+from collections import defaultdict
+
+import yaml
+from plexapi.exceptions import NotFound
+from plexapi.server import PlexServer
+
+plan = yaml.safe_load(open(sys.argv[1])) or {}
+apply = "--apply" in sys.argv[2:]
+plex = PlexServer()
+
+
+def name(item):
+    return f"{item.title} ({item.year})" if getattr(item, "year", None) else item.title
+
+
+def fetch(ids):
+    items = plex.fetchItems(list(ids)) if ids else []
+    missing = set(ids) - {i.ratingKey for i in items}
+    if missing:
+        sys.exit(f"Not found: {sorted(missing)}")
+    return items
+
+
+for item in fetch(plan.get("rematch", {})):
+    hint = plan["rematch"][item.ratingKey] or {}
+    candidates = item.matches(title=hint.get("title"), year=hint.get("year"))
+    if "guid" in hint:
+        candidates = [c for c in candidates if c.guid == hint["guid"]]
+    if not candidates:
+        sys.exit(f"No match candidates for {name(item)} [{item.ratingKey}]")
+    top = candidates[0]
+    print(f"rematch {name(item)} [{item.guid}] -> {top.name} ({top.year}) [{top.guid}]")
+    if apply:
+        item.fixMatch(top)
+
+for item in fetch(plan.get("titles", {})):
+    title = plan["titles"][item.ratingKey]
+    if item.title != title:
+        print(f"~ title {item.title!r} -> {title!r}")
+        if apply:
+            item.editTitle(title).editSortTitle(re.sub(r"^(The|A|An) ", "", title))
+
+for item in fetch(plan.get("remove_genres", {})):
+    genres = [g.tag for g in item.genres if g.tag in plan["remove_genres"][item.ratingKey]]
+    if genres:
+        print(f"- genre {genres}: {name(item)}")
+        if apply:
+            item.removeGenre(genres)
+
+for item in fetch(plan.get("content_ratings", {})):
+    rating = plan["content_ratings"][item.ratingKey]
+    if item.contentRating != rating:
+        print(f"~ rating {item.contentRating} -> {rating}: {name(item)}")
+        if apply:
+            item.editContentRating(rating)
+
+for label, ids in plan.get("labels", {}).items():
+    by_section = defaultdict(list)
+    for item in fetch(ids):
+        if label not in [t.tag for t in item.labels]:
+            by_section[item.librarySectionID].append(item)
+    for section_id, items in by_section.items():
+        print(f"+ label {label} ({len(items)}): " + ", ".join(sorted(map(name, items))))
+        if apply:
+            plex.library.sectionByID(section_id).batchMultiEdits(items).addLabel(label).saveMultiEdits()
+
+for collection in fetch(plan.get("delete_collections", [])):
+    print(f"- collection {collection.title} ({collection.childCount} items)")
+    if apply:
+        collection.delete()
+
+for spec in plan.get("smart_collections", []):
+    section = plex.library.section(spec["library"])
+    libtype = spec.get("libtype", section.TYPE)
+    try:
+        existing = section.collection(spec["title"])
+    except NotFound:
+        existing = None
+    if existing and existing.ratingKey in plan.get("delete_collections", []):
+        existing = None
+    if existing and not existing.smart:
+        sys.exit(f"{spec['title']} is a manual collection; add it to delete_collections first")
+    print(f"{'~' if existing else '+'} smart collection {spec['library']}/{spec['title']}: {spec['filters']}")
+    if apply:
+        if existing:
+            existing.updateFilters(libtype=libtype, sort=spec.get("sort"), filters=spec["filters"])
+        else:
+            section.createCollection(
+                spec["title"], smart=True, libtype=libtype, sort=spec.get("sort"), filters=spec["filters"]
+            )
+
+if apply:
+    for spec in plan.get("smart_collections", []):
+        count = plex.library.section(spec["library"]).collection(spec["title"]).childCount
+        print(f"= {spec['library']}/{spec['title']}: {count} items")
+else:
+    print("\nDry run. Re-run with --apply to make these changes.")

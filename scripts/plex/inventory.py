@@ -25,6 +25,7 @@ for section in plex.library.sections():
             "id": i.ratingKey,
             "title": i.title,
             "year": i.year,
+            "guid": i.guid,
             "rating": i.contentRating,
             "genres": tags(i, "genres"),
             "labels": tags(i, "labels"),
