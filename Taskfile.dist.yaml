@@ -27,6 +27,7 @@ includes:
     taskfile: .taskfiles/docker.yaml
     dir: ./docker
     aliases: [d]
+  plex: .taskfiles/plex.yaml
   setup: .taskfiles/setup.yaml
   sops: .taskfiles/sops.yaml
 

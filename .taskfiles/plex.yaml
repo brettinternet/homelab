@@ -1,0 +1,45 @@
+---
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+#
+# Plex library management with python-plexapi scripts in scripts/plex/.
+# Scripts declare their own dependencies (PEP 723) and run with `uv run`.
+#
+# Connection: python-plexapi reads ~/.config/plexapi/config.ini.
+#   1. task plex:setup               # writes a template (chmod 600)
+#   2. Fill in server_baseurl and server_token in that file. Token:
+#      Plex Web -> any item -> ... -> Get Info -> View XML -> X-Plex-Token in the URL,
+#      or PlexOnlineToken in Preferences.xml in the Plex config dir.
+#   3. task plex:inventory           # read-only snapshot to tmp/plex/inventory.json
+version: "3"
+
+vars:
+  PLEXAPI_CONFIG: ~/.config/plexapi/config.ini
+  PLEX_SCRIPTS_DIR: "{{.SCRIPTS_DIR}}/plex"
+  PLEX_OUT_DIR: "{{.ROOT_DIR}}/tmp/plex"
+
+tasks:
+  setup:
+    desc: Create the python-plexapi config template (fill in URL and token after)
+    cmds:
+      - mkdir -p "$(dirname {{.PLEXAPI_CONFIG}})"
+      - install -m 600 /dev/null {{.PLEXAPI_CONFIG}}
+      - |-
+        cat >> {{.PLEXAPI_CONFIG}} <<'EOF'
+        [auth]
+        # LAN (http://<host-ip>:32400) or https://plex.<domain>
+        server_baseurl =
+        # Plex Web -> item -> ... -> Get Info -> View XML -> X-Plex-Token in the URL
+        server_token =
+        EOF
+      - echo "Fill in server_baseurl and server_token in {{.PLEXAPI_CONFIG}}"
+    status:
+      - test -f {{.PLEXAPI_CONFIG}}
+
+  inventory:
+    desc: Snapshot libraries and collections to tmp/plex/inventory.json (read-only)
+    cmds:
+      - mkdir -p {{.PLEX_OUT_DIR}}
+      - uv run {{.PLEX_SCRIPTS_DIR}}/inventory.py {{.PLEX_OUT_DIR}}/inventory.json
+    preconditions:
+      - sh: test -f {{.PLEXAPI_CONFIG}}
+        msg: Missing {{.PLEXAPI_CONFIG}}; run task plex:setup
