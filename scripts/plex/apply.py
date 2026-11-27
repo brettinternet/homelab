@@ -94,7 +94,11 @@ for label, ids in plan.get("labels", {}).items():
         if apply:
             plex.library.sectionByID(section_id).batchMultiEdits(items).addLabel(label).saveMultiEdits()
 
-for collection in fetch(plan.get("delete_collections", [])):
+for key in plan.get("delete_collections", []):
+    try:
+        collection = plex.fetchItem(int(key))
+    except NotFound:
+        continue  # already deleted
     print(f"- collection {collection.title} ({collection.childCount} items)")
     if apply:
         collection.delete()
