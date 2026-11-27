@@ -42,11 +42,11 @@ def name(item):
 
 
 def fetch(ids):
-    items = plex.fetchItems(list(ids)) if ids else []
-    missing = set(ids) - {i.ratingKey for i in items}
-    if missing:
-        sys.exit(f"Not found: {sorted(missing)}")
-    return items
+    # One request per item: a multi-id fetch mixing libraries reports the wrong librarySectionID.
+    try:
+        return [plex.fetchItem(int(i)) for i in ids]
+    except NotFound as e:
+        sys.exit(f"Not found: {e}")
 
 
 for item in fetch(plan.get("rematch", {})):
@@ -57,6 +57,8 @@ for item in fetch(plan.get("rematch", {})):
     if not candidates:
         sys.exit(f"No match candidates for {name(item)} [{item.ratingKey}]")
     top = candidates[0]
+    if item.guid == top.guid:
+        continue
     print(f"rematch {name(item)} [{item.guid}] -> {top.name} ({top.year}) [{top.guid}]")
     if apply:
         item.fixMatch(top)
@@ -85,7 +87,7 @@ for item in fetch(plan.get("content_ratings", {})):
 for label, ids in plan.get("labels", {}).items():
     by_section = defaultdict(list)
     for item in fetch(ids):
-        if label not in [t.tag for t in item.labels]:
+        if label.casefold() not in [t.tag.casefold() for t in item.labels]:  # Plex capitalizes tags
             by_section[item.librarySectionID].append(item)
     for section_id, items in by_section.items():
         print(f"+ label {label} ({len(items)}): " + ", ".join(sorted(map(name, items))))
@@ -119,7 +121,7 @@ for spec in plan.get("smart_collections", []):
 
 if apply:
     for spec in plan.get("smart_collections", []):
-        count = plex.library.section(spec["library"]).collection(spec["title"]).childCount
+        count = len(plex.library.section(spec["library"]).collection(spec["title"]).items())
         print(f"= {spec['library']}/{spec['title']}: {count} items")
 else:
     print("\nDry run. Re-run with --apply to make these changes.")
