@@ -84,7 +84,7 @@ services:
   # TODO: add anubis https://anubis.techaro.lol/docs/admin/environments/traefik
   traefik:
     <<: *service
-    image: traefik:v3.7
+    image: traefik:v3.8
     container_name: traefik
     depends_on: [socket-proxy]
     environment:
