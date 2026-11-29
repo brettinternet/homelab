@@ -22,6 +22,8 @@ Plan YAML (ids are ratingKeys from `task plex:inventory`); every section is opti
       title: Kids Christmas
       filters: {and: [{label: christmas}, {label: kids}]}
       sort: titleSort
+      visible: [recommended, home, shared]  # optional, the full set of places the hub shows:
+      # recommended = library Recommended tab, home = owner's Home, shared = every other user's Home
 """
 
 import re
@@ -31,6 +33,8 @@ from collections import defaultdict
 import yaml
 from plexapi.exceptions import NotFound
 from plexapi.server import PlexServer
+
+VISIBILITY = {"recommended": "promotedToRecommended", "home": "promotedToOwnHome", "shared": "promotedToSharedHome"}
 
 plan = yaml.safe_load(open(sys.argv[1])) or {}
 apply = "--apply" in sys.argv[2:]
@@ -119,9 +123,16 @@ for spec in plan.get("smart_collections", []):
         if existing:
             existing.updateFilters(libtype=libtype, sort=spec.get("sort"), filters=spec["filters"])
         else:
-            section.createCollection(
+            existing = section.createCollection(
                 spec["title"], smart=True, libtype=libtype, sort=spec.get("sort"), filters=spec["filters"]
             )
+    if "visible" in spec:
+        want = {k: k in spec["visible"] for k in VISIBILITY}
+        hub = existing.visibility() if existing else None
+        if not hub or want != {k: getattr(hub, attr) for k, attr in VISIBILITY.items()}:
+            print(f"~ visible {spec['library']}/{spec['title']}: {spec['visible']}")
+            if apply:
+                hub.updateVisibility(**want)
 
 if apply:
     for spec in plan.get("smart_collections", []):
