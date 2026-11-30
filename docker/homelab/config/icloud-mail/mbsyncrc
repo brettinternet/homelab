@@ -1,4 +1,4 @@
-# Append-only backup of the iCloud "Archive" mailbox into Maildir.
+# One-way mirror of the iCloud "Archive" mailbox into Maildir.
 # Credentials come from the container env; iCloud requires an app-specific password.
 
 IMAPAccount icloud
@@ -19,9 +19,9 @@ Far :icloud-remote:
 Near :icloud-local:
 Patterns Archive
 Create Near
-# Pull new messages only: deleting or moving mail on iCloud never removes the local copy
-Sync Pull New
-Expunge None
+# Mirror iCloud: mail deleted from Archive is removed locally; restic snapshots keep history
+Sync Pull
+Expunge Near
 CopyArrivalDate yes
 # Keep sync state inside the Maildir so it persists and is backed up
 SyncState *
