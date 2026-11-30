@@ -24,6 +24,7 @@ Plan YAML (ids are ratingKeys from `task plex:inventory`); every section is opti
       sort: titleSort
       visible: [recommended, home, shared]  # optional, the full set of places the hub shows:
       # recommended = library Recommended tab, home = owner's Home, shared = every other user's Home
+      content_rating: G   # optional; rating-restricted users can't see unrated collections at all
 """
 
 import re
@@ -126,6 +127,11 @@ for spec in plan.get("smart_collections", []):
             existing = section.createCollection(
                 spec["title"], smart=True, libtype=libtype, sort=spec.get("sort"), filters=spec["filters"]
             )
+    rating = spec.get("content_rating")
+    if rating and (not existing or existing.contentRating != rating):
+        print(f"~ rating {spec['library']}/{spec['title']}: {rating}")
+        if apply:
+            existing.editContentRating(rating)
     if "visible" in spec:
         want = {k: k in spec["visible"] for k in VISIBILITY}
         hub = existing.visibility() if existing else None
