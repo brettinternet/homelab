@@ -279,7 +279,7 @@ services:
 
   recyclarr:
     <<: *options
-    image: ghcr.io/recyclarr/recyclarr:8
+    image: ghcr.io/recyclarr/recyclarr:9
     container_name: recyclarr
     user: ${PUID}:${PGID}
     environment:
