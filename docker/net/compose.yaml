@@ -62,7 +62,7 @@ services:
 
   traefik:
     <<: *options
-    image: traefik:v3.7
+    image: traefik:v3.8
     container_name: traefik
     depends_on: [socket-proxy]
     environment:
