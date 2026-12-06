@@ -39,6 +39,7 @@ services:
     restart: "no"
     environment:
       <<: *environment
+      CONFIG_HASH: "${CONFIG_HASH:-}" # triggers re-render when templates change
       PRIVATE_DOMAIN: "${PRIVATE_DOMAIN}" # sienna's own private domain
       HOMELAB_PUBLIC_DOMAIN: "${HOMELAB_PUBLIC_DOMAIN}" # harambe public services
       HOMELAB_PRIVATE_DOMAIN: "${HOMELAB_PRIVATE_DOMAIN}" # harambe private services

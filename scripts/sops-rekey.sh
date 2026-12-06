@@ -2,8 +2,8 @@
 # Re-encrypt every tracked SOPS file to the recipients in .sops.yaml.
 #
 # 1. Decrypt every file with the current identities and hash the plaintext.
-# 2. rotate (fresh data key), then updatekeys (wrap it for exactly the
-#    recipients in .sops.yaml, dropping any others).
+# 2. updatekeys (set exact recipients from .sops.yaml, dropping any others),
+#    then rotate (fresh data key wrapped only for the current recipients).
 # 3. Verify each file lists exactly those recipients and decrypts to
 #    identical plaintext.
 #
@@ -56,8 +56,8 @@ read -rp "Rekey? [y/N] " answer
 
 for f in "${files[@]}"; do
   echo "Re-encrypting $f"
-  sops rotate --in-place "$f"
   sops updatekeys --yes "$f"
+  sops rotate --in-place "$f"
 done
 
 for i in "${!files[@]}"; do

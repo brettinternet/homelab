@@ -1,5 +1,7 @@
 ---
-# Only the first key listed is authorized.
-ssh__keys_url: https://github.com/brettinternet.keys
+# Public SSH keys authorized for ansible_user (kept in repo instead of fetched live).
+ssh__authorized_keys:
+  - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICVlQUZFyHsI7yAA08zHZOYWTXGXLPb+D8lnzENoAtZa
+  - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILGB6Vk9cZFqJNndQwxb8BHdhIUlzvCqO+GeWbJoh+jF
 # Extra sshd_config options, e.g. {MaxSessions: 100}.
 ssh__options: {}

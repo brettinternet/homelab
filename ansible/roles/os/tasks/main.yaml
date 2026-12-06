@@ -72,14 +72,16 @@
   ansible.builtin.command: needrestart -b -k
   register: os__needrestart_result
   changed_when: false
+  failed_when: false
   check_mode: false
   tags: [upgrade]
 
 - name: Warn about pending reboot
   ansible.builtin.debug:
     msg: A newer kernel is installed. Reboot to load it.
-  when: >-
-    os__needrestart_result.stdout | regex_search('NEEDRESTART-KSTA: (\\d)', '\\1') | first | int > 1
+  when:
+    - os__needrestart_result.rc == 0
+    - "(os__needrestart_result.stdout | regex_search('NEEDRESTART-KSTA: (\\d)', '\\1') | default(['0'], true) | first | int) > 1"
   tags: [upgrade]
 
 # https://wiki.archlinux.org/title/Reflector

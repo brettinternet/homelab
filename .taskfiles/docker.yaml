@@ -65,5 +65,6 @@ tasks:
           PROJECT: net
           HOSTNAME: sienna
           PROFILES: base,utils,network,backup,monitoring
+          CLEAN_CONFIG_DIRS: [autokuma/templates]
     requires: *docker-vars
     preconditions: *docker-preconditions

@@ -1,0 +1,6 @@
+type = "http"
+name = "SparkyFitness"
+url = "https://fit.@@HOMELAB_PRIVATE_DOMAIN@@"
+parent_name = "group-apps"
+interval = 60
+max_retries = 3

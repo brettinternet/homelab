@@ -5,21 +5,19 @@ tmp
 *.log
 # vscode-sops
 .decrypted~*.yaml
-*.agekey
-*.pub
-*.key
-github-deploy-key*
 # output
 .task
 megalinter-reports
 # python
 .venv
+__pycache__/
+*.py[cod]
 # private
-.decrypted~*.yaml
 *.agekey
 *.pem
 *.pub
 *.key
+github-deploy-key*
 .env
 htpasswd
 mise.local.toml

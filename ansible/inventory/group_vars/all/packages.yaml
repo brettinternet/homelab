@@ -8,7 +8,6 @@ os__packages:
   - linux-firmware
   - mesa
   # Net
-  - dhcpcd
   - networkmanager
   - openssh
   - speedtest-cli

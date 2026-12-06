@@ -1,10 +1,11 @@
 # TODO: secure `authorized_keys` https://wiki.archlinux.org/index.php/OpenSSH#Securing_the_authorized_keys_file
 ---
-- name: Authorize SSH key
+- name: Authorize SSH keys
   ansible.posix.authorized_key:
     user: "{{ ansible_user }}"
-    key: "{{ lookup('ansible.builtin.url', ssh__keys_url, wantlist=True) | first }}"
+    key: "{{ item }}"
     state: present
+  loop: "{{ ssh__authorized_keys }}"
 
 - name: Copy sudoers defaults
   ansible.builtin.copy:
@@ -20,7 +21,9 @@
   ansible.builtin.copy:
     content: |
       # Managed by Ansible
+      PermitRootLogin no
       PasswordAuthentication no
+      KbdInteractiveAuthentication no
       AllowGroups ssh
       AllowUsers {{ ansible_user }}
       {% for key, value in ssh__options.items() %}

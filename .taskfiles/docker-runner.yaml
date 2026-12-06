@@ -5,14 +5,20 @@ version: "3"
 x-dynamic-vars: &dynamic-vars
   PROJECT_DIR: "{{.ROOT_DIR}}/docker/{{.PROJECT}}"
   COMPOSE_FILES:
-    sh: find {{.PROJECT_DIR}} -type f -iname "compose*.yaml" -exec basename {} ';' | sort -r
+    sh: >-
+      (test -f {{.PROJECT_DIR}}/compose.yaml && echo compose.yaml;
+      find {{.PROJECT_DIR}} -maxdepth 1 -type f -iname "compose.*.yaml" -exec basename {} ';' | sort)
   COMPOSE_FILES_ARGS: -f {{.COMPOSE_FILES | splitLines | join " -f "}}
-  COMPOSE_COMMAND: docker compose --parallel 5 -p $COMPOSE_PROJECT {{.COMPOSE_FILES_ARGS}}
-  # Push git-tracked config/ to the host's $CONFIG_DIR (overlay, no delete).
-  # tar over ssh: no remote dependency beyond tar; COPYFILE_DISABLE keeps macOS ._ files out
+  COMPOSE_COMMAND: docker compose --parallel 5 -p "$COMPOSE_PROJECT" {{.COMPOSE_FILES_ARGS}}
+  CONFIG_HASH:
+    sh: >-
+      [ -d {{.PROJECT_DIR}}/config ] &&
+      find {{.PROJECT_DIR}}/config -type f | sort | xargs shasum -a 256 | shasum -a 256 | awk '{print $1}' || true
+  # Push git-tracked config/ to the host's $CONFIG_DIR (overlay, no delete, except CLEAN_CONFIG_DIRS).
+  # tar over ssh: no remote dependency beyond tar; COPYFILE_DISABLE keeps macOS ._ files out.
   SYNC_CONFIG_COMMAND: >-
-    [ ! -d config ] || { COPYFILE_DISABLE=1 tar -C config --no-xattrs --no-acls -cf - .
-    | ssh {{.HOSTNAME}} "mkdir -p \"$CONFIG_DIR\" && tar -C \"$CONFIG_DIR\" --no-same-owner -xf -"; }
+    [ ! -d config ] || { test -n "$CONFIG_DIR" && COPYFILE_DISABLE=1 tar -C config --no-xattrs --no-acls -cf - .
+    | ssh {{.HOSTNAME}} "mkdir -p \"$CONFIG_DIR\"{{range .CLEAN_CONFIG_DIRS}} && rm -rf \"$CONFIG_DIR/{{.}}\"{{end}} && tar -C \"$CONFIG_DIR\" --no-same-owner -xf -"; }
 
 vars:
   SECRETS_FILE: sops.env
@@ -31,12 +37,12 @@ tasks:
       - task -l
 
   verify:
-    dir: "/{{.PROJECT_DIR}}"
+    dir: "../docker/{{.PROJECT}}"
     vars: *dynamic-vars
-    desc: Verify compose configs on host
+    desc: Verify compose configs on host without printing interpolated secrets
     cmds:
       - "echo 'Compose files:\n\n{{.COMPOSE_FILES}}'"
-      - "{{.SOPS_COMMAND}} '{{.COMPOSE_COMMAND}} config'"
+      - "{{.SOPS_COMMAND}} '{{.COMPOSE_COMMAND}} config -q'"
     requires:
       vars: [SECRETS_FILE]
     preconditions: &preconditions
@@ -45,7 +51,7 @@ tasks:
       - test -f sops.env
 
   pull:
-    dir: "/{{.PROJECT_DIR}}"
+    dir: "../docker/{{.PROJECT}}"
     vars: *dynamic-vars
     desc: Pull images on docker host
     cmds:
@@ -55,30 +61,32 @@ tasks:
     preconditions: *preconditions
 
   up:
-    dir: "/{{.PROJECT_DIR}}"
+    dir: "../docker/{{.PROJECT}}"
     vars: *dynamic-vars
     desc: Deploy compose files to hosts
     aliases: [start, deploy]
     cmds:
       - echo "Deploying '$COMPOSE_PROJECT' profiles '$COMPOSE_PROFILES' to '$DOCKER_HOST'"
       # One decrypt (one Touch ID) for both the config sync and compose up
-      - "{{.SOPS_COMMAND}} '{{.SYNC_CONFIG_COMMAND}} && {{.COMPOSE_COMMAND}} up -d --remove-orphans'"
+      - "CONFIG_HASH={{.CONFIG_HASH | shellQuote}} {{.SOPS_COMMAND}} '{{.SYNC_CONFIG_COMMAND}} && {{.COMPOSE_COMMAND}} up -d --remove-orphans'"
     requires:
       vars: [SECRETS_FILE, HOSTNAME]
     preconditions: *preconditions
 
   compose:
-    dir: "/{{.PROJECT_DIR}}"
+    dir: "../docker/{{.PROJECT}}"
     vars: *dynamic-vars
     desc: Run the compose command given after `--` on host
     cmds:
-      - "{{.SOPS_COMMAND}} '{{.COMPOSE_COMMAND}} {{.CLI_ARGS}}'"
+      - >-
+        TASK_CLI_ARGS={{.CLI_ARGS | shellQuote}}
+        {{.SOPS_COMMAND}} 'eval "{{.COMPOSE_COMMAND}} $TASK_CLI_ARGS"'
     requires:
       vars: [SECRETS_FILE, CLI_ARGS]
     preconditions: *preconditions
 
   stop:
-    dir: "/{{.PROJECT_DIR}}"
+    dir: "../docker/{{.PROJECT}}"
     vars: *dynamic-vars
     desc: Stop compose containers on host
     cmds:
@@ -88,11 +96,11 @@ tasks:
     preconditions: *preconditions
 
   down:
-    dir: "/{{.PROJECT_DIR}}"
+    dir: "../docker/{{.PROJECT}}"
     vars: *dynamic-vars
-    desc: Stop and clean up containers on host
+    desc: Stop and remove compose containers on host
     cmds:
-      - "{{.SOPS_COMMAND}} '{{.COMPOSE_COMMAND}} down --remove-orphans --rmi all'"
+      - "{{.SOPS_COMMAND}} '{{.COMPOSE_COMMAND}} down --remove-orphans'"
     requires:
       vars: [SECRETS_FILE]
     preconditions: *preconditions

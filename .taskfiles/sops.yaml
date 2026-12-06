@@ -62,7 +62,14 @@ tasks:
     desc: Check SOPS files are encrypted
     cmds:
       - |-
-        unencrypted=$(find . -type f -name "*sops.*" -not -path "./.venv/*" -not -name ".sops.yaml" -exec grep -FL "ENC[AES256_GCM" {} \;)
+        unencrypted=$(find . -type f -name "*sops.*" -not -path "./.venv/*" -not -path "./.worktrees/*" -not -name ".sops.yaml" -exec grep -FL "ENC[AES256_GCM" {} \;)
+        for f in $(find . -type f -name "sops.env" -not -path "./.venv/*" -not -path "./.worktrees/*"); do
+          if grep -Eq '^[[:space:]]*[^#[:space:]][^=]*=' "$f" &&
+             grep -E '^[[:space:]]*[^#[:space:]][^=]*=' "$f" | grep -Ev '^(sops_|[^=]*=ENC\[AES256_GCM)' >/dev/null; then
+            unencrypted=$(printf '%s\n%s' "$unencrypted" "$f")
+          fi
+        done
+        unencrypted=$(printf '%s' "$unencrypted" | sed '/^$/d' | sort -u)
         if [ -n "$unencrypted" ]; then
           echo "Unencrypted SOPS files:"
           echo "$unencrypted"
@@ -99,7 +106,7 @@ tasks:
   list:
     desc: List all sops files
     cmds:
-      - find . -name '*.sops.yaml' | while read -r file; do echo "${file}"; done
+      - git ls-files -- '*.sops.yaml' '*.sops.yml' '*sops.env' | grep -v '^\.sops\.yaml$'
 
   encrypt-all:
     desc: Encrypt all unencrypted SOPS files in Ansible and Docker

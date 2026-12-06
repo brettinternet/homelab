@@ -1,5 +1,5 @@
 # /// script
-# dependencies = ["plexapi==4.18.0", "pyyaml"]
+# dependencies = ["plexapi==4.18.0", "pyyaml==6.0.3"]
 # ///
 """Apply a Plex change plan. Dry run unless --apply. Run via `task plex:plan` / `task plex:apply`.
 
@@ -37,9 +37,17 @@ from plexapi.server import PlexServer
 
 VISIBILITY = {"recommended": "promotedToRecommended", "home": "promotedToOwnHome", "shared": "promotedToSharedHome"}
 
-plan = yaml.safe_load(open(sys.argv[1])) or {}
+if len(sys.argv) < 2:
+    sys.exit("Usage: apply.py <plan.yaml> [--apply]")
+
+with open(sys.argv[1]) as plan_file:
+    plan = yaml.safe_load(plan_file) or {}
 apply = "--apply" in sys.argv[2:]
 plex = PlexServer()
+
+
+def int_keys(mapping):
+    return {int(k): v for k, v in (mapping or {}).items()}
 
 
 def name(item):
@@ -54,8 +62,9 @@ def fetch(ids):
         sys.exit(f"Not found: {e}")
 
 
-for item in fetch(plan.get("rematch", {})):
-    hint = plan["rematch"][item.ratingKey] or {}
+rematch = int_keys(plan.get("rematch"))
+for item in fetch(rematch):
+    hint = rematch[item.ratingKey] or {}
     candidates = item.matches(title=hint.get("title"), year=hint.get("year"))
     if "guid" in hint:
         candidates = [c for c in candidates if c.guid == hint["guid"]]
@@ -68,22 +77,25 @@ for item in fetch(plan.get("rematch", {})):
     if apply:
         item.fixMatch(top)
 
-for item in fetch(plan.get("titles", {})):
-    title = plan["titles"][item.ratingKey]
+titles = int_keys(plan.get("titles"))
+for item in fetch(titles):
+    title = titles[item.ratingKey]
     if item.title != title:
         print(f"~ title {item.title!r} -> {title!r}")
         if apply:
             item.editTitle(title).editSortTitle(re.sub(r"^(The|A|An) ", "", title))
 
-for item in fetch(plan.get("remove_genres", {})):
-    genres = [g.tag for g in item.genres if g.tag in plan["remove_genres"][item.ratingKey]]
+remove_genres = int_keys(plan.get("remove_genres"))
+for item in fetch(remove_genres):
+    genres = [g.tag for g in item.genres if g.tag in remove_genres[item.ratingKey]]
     if genres:
         print(f"- genre {genres}: {name(item)}")
         if apply:
             item.removeGenre(genres)
 
-for item in fetch(plan.get("content_ratings", {})):
-    rating = plan["content_ratings"][item.ratingKey]
+content_ratings = int_keys(plan.get("content_ratings"))
+for item in fetch(content_ratings):
+    rating = content_ratings[item.ratingKey]
     if item.contentRating != rating:
         print(f"~ rating {item.contentRating} -> {rating}: {name(item)}")
         if apply:
@@ -133,6 +145,9 @@ for spec in plan.get("smart_collections", []):
         if apply:
             existing.editContentRating(rating)
     if "visible" in spec:
+        unknown = set(spec["visible"]) - set(VISIBILITY)
+        if unknown:
+            sys.exit(f"Unknown visible keys for {spec['title']}: {sorted(unknown)}")
         want = {k: k in spec["visible"] for k in VISIBILITY}
         hub = existing.visibility() if existing else None
         if not hub or want != {k: getattr(hub, attr) for k, attr in VISIBILITY.items()}:
