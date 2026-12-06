@@ -14,14 +14,18 @@ networks:
       driver: default
       config:
         - subnet: "${DOCKER_SUBNET}"
+  # Isolated bridge for Docker API consumers so app containers on `default` cannot
+  # query socket-proxy (CONTAINERS=1 exposes container Config.Env secrets).
+  socket-proxy: {}
 
 services:
-  # Filtered Docker API for every socket consumer: read-only containers/images plus
+  # Filtered Docker API for socket consumers: read-only containers/images plus
   # restarts (autoheal). Denies create/exec/archive, so a consumer can't get host root.
   socket-proxy:
     <<: *options
-    image: lscr.io/linuxserver/socket-proxy:latest
+    image: lscr.io/linuxserver/socket-proxy:3.4.9-r0-ls109
     container_name: socket-proxy
+    networks: [socket-proxy]
     environment:
       <<: *environment
       CONTAINERS: 1
@@ -36,8 +40,9 @@ services:
 
   diun:
     <<: *options
-    image: crazymax/diun:latest
+    image: ghcr.io/crazy-max/diun:4.34.0
     container_name: diun
+    networks: [default, socket-proxy]
     depends_on: [socket-proxy]
     command: serve
     environment:
@@ -64,6 +69,7 @@ services:
     <<: *options
     image: traefik:v3.7
     container_name: traefik
+    networks: [default, socket-proxy]
     depends_on: [socket-proxy]
     environment:
       <<: *environment
@@ -79,16 +85,16 @@ services:
       - 853:853
     volumes:
       - "${CONFIG_DIR}/traefik/conf:/etc/traefik"
-      - "${CONFIG_DIR}/traefik/log:/var/log"
     command:
       - --log.level=INFO
-      - --accesslog.filepath=/var/log/access.log
+      - --accesslog=true
       - --accesslog.filters.statuscodes=400-499
       - --global.aliasheadersstrategy=delete
       - --api=true
       - --ping=true
       - --providers.docker=true
       - --providers.docker.endpoint=tcp://socket-proxy:2375
+      - --providers.docker.network=net_default
       - --providers.docker.exposedbydefault=false
       - --providers.file.directory=/etc/traefik
       - --providers.file.watch=true
@@ -104,6 +110,7 @@ services:
       - --entrypoints.websecure.http.tls.certResolver=leresolver
       - --entrypoints.websecure.http.tls.domains[0].main=${PRIVATE_DOMAIN}
       - --entrypoints.websecure.http.tls.domains[0].sans=*.${PRIVATE_DOMAIN}
+      - --entrypoints.websecure.http.middlewares=default-headers@docker
       - --certificatesresolvers.leresolver.acme.dnschallenge=true
       - --certificatesresolvers.leresolver.acme.dnschallenge.propagation.disablechecks=true # for internal domain
       - --certificatesresolvers.leresolver.acme.dnschallenge.provider=cloudflare
@@ -111,6 +118,7 @@ services:
       - --certificatesresolvers.leresolver.acme.storage=/etc/traefik/acme.json
       - --certificatesresolvers.leresolver.acme.email=${ACME_EMAIL}
       # - --certificatesresolvers.leresolver.acme.caserver=https://acme-staging-v02.api.letsencrypt.org/directory
+      # Needed for self-signed TLS backends in local.yaml (gateway, proxmox, cockpit, pikvm)
       - --serverstransport.insecureskipverify=true
     healthcheck:
       test: [CMD, traefik, healthcheck, --ping]
@@ -125,6 +133,13 @@ services:
       traefik.http.routers.traefik.entrypoints: websecure
       traefik.http.routers.traefik.middlewares: basicAuth
       traefik.http.middlewares.basicAuth.basicauth.users: "${BASIC_AUTH_USERS}"
+      traefik.http.middlewares.default-headers.headers.stsSeconds: "31536000"
+      traefik.http.middlewares.default-headers.headers.stsIncludeSubdomains: "true"
+      traefik.http.middlewares.default-headers.headers.stsPreload: "true"
+      traefik.http.middlewares.default-headers.headers.forceSTSHeader: "true"
+      traefik.http.middlewares.default-headers.headers.contentTypeNosniff: "true"
+      traefik.http.middlewares.default-headers.headers.browserXssFilter: "true"
+      traefik.http.middlewares.default-headers.headers.customFrameOptionsValue: SAMEORIGIN
       vesper.traefik.name: Traefik
       vesper.traefik.icon: traefik
       vesper.traefik.checks.ping.url: http://traefik:8080/ping

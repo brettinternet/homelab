@@ -67,13 +67,13 @@ services:
   # probe public URLs instead of exposing the Docker API across the network.
   autokuma:
     <<: *options
-    image: ghcr.io/bigboot/autokuma:latest
+    image: ghcr.io/bigboot/autokuma:2.0.0
     container_name: autokuma
     depends_on:
       autokuma-render:
         condition: service_completed_successfully
       uptime-kuma:
-        condition: service_started
+        condition: service_healthy
     environment:
       <<: *environment
       AUTOKUMA__KUMA__URL: http://uptime-kuma:3001
@@ -93,6 +93,7 @@ services:
     <<: *options
     image: ghcr.io/cfbender/vesper:latest # linux/amd64 only
     container_name: vesper
+    networks: [default, socket-proxy]
     depends_on: [socket-proxy]
     user: "${PUID}:${PGID}"
     read_only: true
@@ -122,7 +123,7 @@ services:
   # agents can register.
   beszel:
     <<: *options
-    image: henrygd/beszel:latest
+    image: ghcr.io/henrygd/beszel/beszel:0.21.2
     container_name: beszel
     environment:
       <<: *environment
@@ -139,7 +140,7 @@ services:
 
   # Beszel agent for this host (sienna).
   beszel-agent:
-    image: henrygd/beszel-agent:latest
+    image: ghcr.io/henrygd/beszel/beszel-agent:0.21.2
     container_name: beszel-agent
     profiles: [monitoring]
     restart: unless-stopped
@@ -161,6 +162,7 @@ services:
     <<: *options
     image: willfarrell/autoheal:latest
     container_name: autoheal
+    networks: [default, socket-proxy]
     depends_on: [socket-proxy]
     restart: always
     environment:

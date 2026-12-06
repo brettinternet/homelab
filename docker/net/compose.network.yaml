@@ -62,7 +62,7 @@ services:
 
   smokeping:
     <<: *options
-    image: ghcr.io/linuxserver/smokeping:latest
+    image: ghcr.io/linuxserver/smokeping:2.9.0-r0-ls193
     container_name: ping
     hostname: smokeping
     environment:
@@ -90,7 +90,7 @@ services:
 
   healthchecks:
     <<: *options
-    image: ghcr.io/linuxserver/healthchecks:latest
+    image: ghcr.io/linuxserver/healthchecks:v5.0.3-ls374
     container_name: healthchecks
     hostname: healthchecks
     environment:

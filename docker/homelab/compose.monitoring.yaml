@@ -43,7 +43,7 @@ services:
   # Beszel agent — reports this host's metrics to the hub on sienna.
   # KEY (hub public key) + TOKEN (universal token) come from the hub UI; see sops.env.
   beszel-agent:
-    image: henrygd/beszel-agent:latest
+    image: ghcr.io/henrygd/beszel/beszel-agent:0.21.2
     container_name: beszel-agent
     profiles: [monitoring]
     restart: unless-stopped
@@ -67,6 +67,7 @@ services:
     <<: *options
     image: willfarrell/autoheal:latest
     container_name: autoheal
+    networks: [default, socket-proxy]
     depends_on: [socket-proxy]
     restart: always
     environment:

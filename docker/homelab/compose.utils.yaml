@@ -30,7 +30,7 @@ services:
 
   atuin:
     <<: *options
-    image: ghcr.io/atuinsh/atuin:latest
+    image: ghcr.io/atuinsh/atuin:18.24.2
     container_name: atuin
     command: start
     user: "${PUID}:${PGID}"
@@ -40,7 +40,7 @@ services:
     environment:
       <<: *environment
       ATUIN_HOST: "0.0.0.0"
-      ATUIN_OPEN_REGISTRATION: "true"
+      ATUIN_OPEN_REGISTRATION: "false"
       ATUIN_DB_URI: postgres://${ATUIN_DB_USERNAME}:${ATUIN_DB_PASSWORD}@atuin-postgres/atuin
       RUST_LOG: info,atuin_server=info
     volumes:
@@ -72,7 +72,7 @@ services:
   linkding:
     <<: *options
     container_name: linkding
-    image: sissbruecker/linkding:latest
+    image: ghcr.io/sissbruecker/linkding:1.47.0
     volumes:
       - "${CONFIG_DIR}/linkding:/etc/linkding/data"
     # linkding ships its own HEALTHCHECK (curl /health); just enable autoheal
@@ -86,7 +86,7 @@ services:
   miniflux:
     <<: *options
     container_name: miniflux
-    image: docker.io/miniflux/miniflux:latest
+    image: ghcr.io/miniflux/miniflux:2.3.6
     depends_on:
       miniflux-postgres:
         condition: service_healthy

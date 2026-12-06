@@ -12,14 +12,18 @@ networks:
       driver: default
       config:
         - subnet: "${DOCKER_SUBNET}"
+  # Isolated bridge for Docker API consumers so app containers on `default` cannot
+  # query socket-proxy (CONTAINERS=1 exposes container Config.Env secrets).
+  socket-proxy: {}
 
 services:
-  # Filtered Docker API for every socket consumer: read-only containers/images plus
+  # Filtered Docker API for socket consumers: read-only containers/images plus
   # restarts (autoheal). Denies create/exec/archive, so a consumer can't get host root.
   socket-proxy:
     <<: *service
-    image: lscr.io/linuxserver/socket-proxy:latest
+    image: lscr.io/linuxserver/socket-proxy:3.4.9-r0-ls109
     container_name: socket-proxy
+    networks: [socket-proxy]
     environment:
       <<: *environment
       CONTAINERS: 1
@@ -34,8 +38,9 @@ services:
 
   diun:
     <<: *service
-    image: crazymax/diun:latest
+    image: ghcr.io/crazy-max/diun:4.34.0
     container_name: diun
+    networks: [default, socket-proxy]
     depends_on: [socket-proxy]
     command: serve
     environment:
@@ -86,7 +91,10 @@ services:
     <<: *service
     image: traefik:v3.7
     container_name: traefik
+    networks: [default, socket-proxy]
     depends_on: [socket-proxy]
+    logging:
+      driver: local
     environment:
       <<: *environment
       CF_DNS_API_TOKEN: "${CLOUDFLARE_API_TOKEN:?err}"
@@ -101,16 +109,16 @@ services:
       - 443:443
     volumes:
       - "${CONFIG_DIR}/traefik/conf:/etc/traefik"
-      - "${CONFIG_DIR}/traefik/log:/var/log"
     command:
       - --log.level=INFO
-      - --accesslog.filepath=/var/log/access.log
+      - --accesslog=true
       - --accesslog.filters.statuscodes=400-499
       - --global.aliasheadersstrategy=delete
       - --api=true
       - --ping=true
       - --providers.docker=true
       - --providers.docker.endpoint=tcp://socket-proxy:2375
+      - --providers.docker.network=homelab_default
       - --providers.docker.exposedbydefault=false
       - --providers.file.directory=/etc/traefik
       - --providers.file.watch=true
@@ -133,6 +141,7 @@ services:
       - --certificatesresolvers.leresolver.acme.storage=/etc/traefik/acme.json
       - --certificatesresolvers.leresolver.acme.email=${ACME_EMAIL}
       # - --certificatesresolvers.leresolver.acme.caserver=https://acme-staging-v02.api.letsencrypt.org/directory
+      # Needed for self-signed TLS backends (Frigate :8971 and local.yaml Proxmox)
       - --serverstransport.insecureskipverify=true
     healthcheck:
       test: [CMD, traefik, healthcheck, --ping]
@@ -160,6 +169,7 @@ services:
     <<: *service
     image: ghcr.io/tiredofit/docker-traefik-cloudflare-companion:latest
     container_name: cloudflare-companion
+    networks: [default, socket-proxy]
     depends_on: [socket-proxy]
     environment:
       <<: *environment

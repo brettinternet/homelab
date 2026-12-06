@@ -10,10 +10,10 @@ x-options: &options
 services:
   frigate-lite:
     <<: *options
-    image: ghcr.io/blakeblackshear/frigate:stable
+    image: ghcr.io/blakeblackshear/frigate:0.18.3
     container_name: frigate
     networks: [default]
-    privileged: true
+    cap_add: [CAP_PERFMON]
     environment:
       <<: *environment
       FRIGATE_RTSP_PASSWORD: "${FRIGATE_RTSP_PASSWORD}"
@@ -23,11 +23,11 @@ services:
       - type: tmpfs
         target: /tmp/cache
         tmpfs:
-          size: 8g
-    shm_size: 8gb
+          size: 2g
+    shm_size: 2gb
     devices:
       - /dev/dri
-      - /dev/bus/usb
+      - /dev/accel
     ports:
       - 127.0.0.1:5000:5000
       - 127.0.0.1:1984:1984 # go2rtc
