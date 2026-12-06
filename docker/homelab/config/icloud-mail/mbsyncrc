@@ -5,6 +5,7 @@ IMAPAccount icloud
 Host imap.mail.me.com
 Port 993
 TLSType IMAPS
+TLSVersions -1.2
 UserCmd "printenv ICLOUD_MAIL_USER"
 PassCmd "printenv ICLOUD_MAIL_PASSWORD"
 

@@ -70,7 +70,8 @@ services:
     environment:
       <<: *environment
       # TUNNEL_LOGLEVEL: debug
-      # TUNNEL_POST_QUANTUM: "true"
+      TUNNEL_POST_QUANTUM: "true"
+      TUNNEL_TRANSPORT_PROTOCOL: quic
       NO_AUTOUPDATE: "true"
       NO_TLS_VERIFY: "true"
       TUNNEL_TOKEN: "${CLOUDFLARE_TUNNEL_TOKEN:?err}"
