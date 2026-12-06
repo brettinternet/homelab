@@ -9,7 +9,7 @@ vars:
   ANSIBLE_PLAYBOOK_DIR: "{{.ANSIBLE_DIR}}/playbooks"
   ANSIBLE_INVENTORY_DIR: "{{.ANSIBLE_DIR}}/inventory"
   # https://github.com/ansible/ansible/issues/32554#issuecomment-572985680
-  ANSIBLE_COMMAND: "env no_proxy='*' ansible-playbook -i {{.ANSIBLE_INVENTORY_DIR}}/hosts.yaml"
+  ANSIBLE_COMMAND: "env no_proxy='*' ANSIBLE_VARS_SOPS_PLUGIN_STAGE=inventory ansible-playbook -i {{.ANSIBLE_INVENTORY_DIR}}/hosts.yaml"
 
 tasks:
   init:
