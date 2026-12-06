@@ -6,7 +6,7 @@ vars:
   ANSIBLE_DIR: "{{.ROOT_DIR}}/ansible"
   DOCKER_DIR: "{{.ROOT_DIR}}/docker"
   SCRIPTS_DIR: "{{.ROOT_DIR}}/scripts"
-  AGE_DIR: ~/.config/sops/age
+  AGE_DIR: "{{.HOME}}/.config/sops/age"
   AGE_FILE: "{{.AGE_DIR}}/keys.txt"
   SOPS_CONFIG_FILE: "{{.ROOT_DIR}}/.sops.yaml"
   PIP_REQUIREMENTS_FILE: "{{.ROOT_DIR}}/requirements.txt"
@@ -54,6 +54,7 @@ tasks:
         \( -name '*.sh' -o -name '*.bash' -o -name '*.ksh' -o -name '*.bashrc'
         -o -name '*.bash_profile' -o -name '*.bash_login' -o -name '*.bash_logout' \)
         -not -path "./.venv/*"
+        -not -path "./.worktrees/*"
         -print0 | xargs -0 shellcheck
       - prettier --check "**/*.{yaml,yml}"
       - task: ansible:lint
