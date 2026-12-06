@@ -41,7 +41,7 @@
     dest: "{{ snapraid__daemon_conf_file }}"
     owner: root
     group: root
-    mode: "0644"
+    mode: "0600"
   notify: Reload snapraidd
 
 - name: Enable snapraidd

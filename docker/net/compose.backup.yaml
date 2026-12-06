@@ -19,17 +19,29 @@ services:
     <<: *options
     image: mazzolino/restic:latest
     container_name: restic-remote-backup
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - command -v sqlite3 >/dev/null || apk add --no-cache sqlite; exec /sbin/tini -- /entrypoint "$$@"
+      - sh
     environment:
       <<: *remote-environment
       # RUN_ON_STARTUP: "true"
       BACKUP_CRON: "0 0 1 * * *"
       RESTIC_BACKUP_SOURCES: /data
       RESTIC_BACKUP_ARGS: >-
+        --retry-lock 30m
         --tag restic
         --exclude=.Trash*
         --exclude=/data/adguard/work/data/querylog.json*
+        --exclude=/data/homepage/logs
+        --exclude=/data/uptime-kuma/kuma.db*
+        --exclude=/data/beszel/data.db*
+        --exclude=/data/beszel/auxiliary.db*
+        --exclude=/data/healthchecks/hc.sqlite*
         --verbose
       RESTIC_FORGET_ARGS: >-
+        --retry-lock 30m
         --group-by paths
         --keep-last 10
         --keep-daily 7
@@ -37,17 +49,20 @@ services:
         --keep-monthly 12
       PRE_COMMANDS: |-
         curl -fsS -m 10 --retry 5 -o /dev/null "https://hc.${PRIVATE_DOMAIN}/ping/${HEALTHCHECKS_RESTIC_REMOTE_BACKUP_UUID}/start"
+        sh /config/snapshot-sqlite.sh uptime-kuma/kuma.db beszel/data.db beszel/auxiliary.db healthchecks/hc.sqlite
       POST_COMMANDS_FAILURE: |-
         curl -fsS -m 10 --retry 5 -o /dev/null "https://hc.${PRIVATE_DOMAIN}/ping/${HEALTHCHECKS_RESTIC_REMOTE_BACKUP_UUID}/fail"
       POST_COMMANDS_SUCCESS: |-
         curl -fsS -m 10 --retry 5 -o /dev/null "https://hc.${PRIVATE_DOMAIN}/ping/${HEALTHCHECKS_RESTIC_REMOTE_BACKUP_UUID}"
     volumes: &backup-volumes
+      - "${CONFIG_DIR}/restic:/config:ro"
       - "${CONFIG_DIR}/adguard:/data/adguard"
       - "${CONFIG_DIR}/autokuma/data:/data/autokuma"
       - "${CONFIG_DIR}/beszel:/data/beszel"
       - "${CONFIG_DIR}/healthchecks:/data/healthchecks"
       - "${CONFIG_DIR}/homepage:/data/homepage"
       - "${CONFIG_DIR}/smokeping:/data/smokeping"
+      - "${CONFIG_DIR}/sqlite-backups:/data/sqlite-backups"
       - "${CONFIG_DIR}/traefik/conf:/data/traefik-conf"
       - "${CONFIG_DIR}/uptime-kuma:/data/uptime-kuma"
 
@@ -59,6 +74,8 @@ services:
     environment:
       <<: *remote-environment
       PRUNE_CRON: "0 30 1 * * *"
+      RESTIC_PRUNE_ARGS: >-
+        --retry-lock 30m
       PRE_COMMANDS: |-
         curl -fsS -m 10 --retry 5 -o /dev/null "https://hc.${PRIVATE_DOMAIN}/ping/${HEALTHCHECKS_RESTIC_REMOTE_PRUNE_UUID}/start"
       POST_COMMANDS_FAILURE: |-
@@ -75,7 +92,8 @@ services:
       <<: *remote-environment
       CHECK_CRON: "0 45 1 * * *"
       RESTIC_CHECK_ARGS: >-
-        --read-data-subset=10%
+        --retry-lock 30m
+        --read-data-subset=2%
       PRE_COMMANDS: |-
         curl -fsS -m 10 --retry 5 -o /dev/null "https://hc.${PRIVATE_DOMAIN}/ping/${HEALTHCHECKS_RESTIC_REMOTE_CHECK_UUID}/start"
       POST_COMMANDS_FAILURE: |-

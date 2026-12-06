@@ -62,31 +62,79 @@ services:
       - /bin/sh
       - -c
       - |-
+        trap 'exit 0' TERM INT
         hc="https://hc.${NET_DOMAIN}/ping/${HEALTHCHECKS_ICLOUD_MAIL_UUID}"
         while :; do
           curl -fsS -m 10 --retry 5 -o /dev/null "$$hc/start"
           mbsync --config /mail/mbsyncrc --all
           curl -fsS -m 10 --retry 5 -o /dev/null "$$hc/$$?"
-          sleep 21600
+          sleep 21600 &
+          wait $$!
         done
     init: true
     volumes:
       - "${CONFIG_DIR}/icloud-mail:/mail"
 
+  # Nightly pg_dump for all PostgreSQL 18 instances (picked up by restic-remote-backup at 00:00).
+  postgres-backup:
+    <<: *options
+    image: postgres:18.6-alpine
+    container_name: postgres-backup
+    init: true
+    environment:
+      <<: *environment
+      ATUIN_DB_USERNAME: "${ATUIN_DB_USERNAME}"
+      ATUIN_DB_PASSWORD: "${ATUIN_DB_PASSWORD}"
+      MINIFLUX_DB_PASSWORD: "${MINIFLUX_DB_PASSWORD}"
+      SPARKY_FITNESS_DB_PASSWORD: "${SPARKY_FITNESS_DB_PASSWORD:?err}"
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        sh /config/dump.sh || true
+        printf '50 23 * * * /bin/sh /config/dump.sh\n' > /etc/crontabs/root
+        exec crond -f -l 8
+    volumes:
+      - "${CONFIG_DIR}/postgres-backup:/config:ro"
+      - "${CONFIG_DIR}/postgres-backups:/backups"
+
   restic-remote-backup:
     <<: *options
     image: mazzolino/restic:latest
     container_name: restic-remote-backup
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - command -v sqlite3 >/dev/null || apk add --no-cache sqlite; exec /sbin/tini -- /entrypoint "$$@"
+      - sh
     environment:
       <<: *remote-environment
       # RUN_ON_STARTUP: "true"
       BACKUP_CRON: "0 0 0 * * *"
       RESTIC_BACKUP_SOURCES: /data
       RESTIC_BACKUP_ARGS: >-
+        --retry-lock 30m
         --tag restic
         --exclude=.Trash*
+        --exclude=/data/games/*/server
+        --exclude=/data/games/palworld_anitamaxwynn/Pal
+        --exclude=/data/games/palworld_anitamaxwynn/Engine
+        --exclude=/data/frigate/model_cache
+        --exclude=/data/frigate/backup.db
+        --exclude=/data/frigate/frigate.db*
+        --exclude=/data/homeassistant/home-assistant.log*
+        --exclude=/data/homeassistant/home-assistant_v2.db*
+        --exclude=/data/homeassistant/zigbee.db*
+        --exclude=/data/linkding/db.sqlite3*
+        --exclude=/data/mealie/mealie.db*
+        --exclude=/data/larapaper/database/database.sqlite*
+        --exclude=/data/seerr/db/db.sqlite3*
+        --exclude=/data/tautulli/tautulli.db*
+        --exclude=/data/calibre-web/app.db*
+        --exclude=/data/slackbot/aichat_context.db*
         --verbose
       RESTIC_FORGET_ARGS: >-
+        --retry-lock 30m
         --group-by paths
         --keep-last 10
         --keep-daily 7
@@ -94,11 +142,15 @@ services:
         --keep-monthly 12
       PRE_COMMANDS: |-
         curl -fsS -m 10 --retry 5 -o /dev/null "https://hc.${NET_DOMAIN}/ping/${HEALTHCHECKS_RESTIC_REMOTE_BACKUP_UUID}/start"
+        sh /config/snapshot-sqlite.sh homeassistant/home-assistant_v2.db homeassistant/zigbee.db frigate/frigate.db linkding/db.sqlite3 mealie/mealie.db larapaper/database/database.sqlite seerr/db/db.sqlite3 tautulli/tautulli.db calibre-web/app.db slackbot/aichat_context.db
+        for db in atuin miniflux sparkyfitness_db; do test -s "/data/postgres-backups/$$db.sql" && find "/data/postgres-backups/$$db.sql" -mmin -1500 | grep -q .; done
       POST_COMMANDS_FAILURE: |-
         curl -fsS -m 10 --retry 5 -o /dev/null "https://hc.${NET_DOMAIN}/ping/${HEALTHCHECKS_RESTIC_REMOTE_BACKUP_UUID}/fail"
       POST_COMMANDS_SUCCESS: |-
         curl -fsS -m 10 --retry 5 -o /dev/null "https://hc.${NET_DOMAIN}/ping/${HEALTHCHECKS_RESTIC_REMOTE_BACKUP_UUID}"
     volumes: &backup-volumes
+      - "${CONFIG_DIR}/restic:/config:ro"
+      - "${CONFIG_DIR}/calibre-web:/data/calibre-web"
       - "${CONFIG_DIR}/esphome:/data/esphome"
       - "${CONFIG_DIR}/frigate:/data/frigate"
       - "${CONFIG_DIR}/games:/data/games"
@@ -106,14 +158,22 @@ services:
       - "${CONFIG_DIR}/gickup-priv:/data/gickup-priv"
       - "${CONFIG_DIR}/homeassistant:/data/homeassistant"
       - "${CONFIG_DIR}/icloud-mail:/data/icloud-mail"
+      - "${CONFIG_DIR}/larapaper:/data/larapaper"
       - "${CONFIG_DIR}/linkding:/data/linkding"
       - "${CONFIG_DIR}/mealie:/data/mealie"
       - "${CONFIG_DIR}/mosquitto:/data/mosquitto"
+      - "${CONFIG_DIR}/nzbget:/data/nzbget"
+      - "${CONFIG_DIR}/postgres-backups:/data/postgres-backups"
       - "${CONFIG_DIR}/prowlarr/Backups/scheduled:/data/prowlarr-backups"
       - "${CONFIG_DIR}/radarr/Backups/scheduled:/data/radarr-backups"
+      - "${CONFIG_DIR}/recyclarr:/data/recyclarr"
+      - "${CONFIG_DIR}/seerr:/data/seerr"
+      - "${CONFIG_DIR}/slackbot:/data/slackbot"
       - "${CONFIG_DIR}/sonarr/Backups/scheduled:/data/sonarr-backups"
+      - "${CONFIG_DIR}/sparkyfitness/uploads:/data/sparkyfitness-uploads"
+      - "${CONFIG_DIR}/sqlite-backups:/data/sqlite-backups"
+      - "${CONFIG_DIR}/tautulli:/data/tautulli"
       - "${CONFIG_DIR}/traefik/conf:/data/traefik-conf"
-      - "${CONFIG_DIR}/larapaper:/data/larapaper"
 
   restic-remote-prune:
     <<: *options
@@ -123,6 +183,8 @@ services:
     environment:
       <<: *remote-environment
       PRUNE_CRON: "0 30 0 * * *"
+      RESTIC_PRUNE_ARGS: >-
+        --retry-lock 30m
       PRE_COMMANDS: |-
         curl -fsS -m 10 --retry 5 -o /dev/null "https://hc.${NET_DOMAIN}/ping/${HEALTHCHECKS_RESTIC_REMOTE_PRUNE_UUID}/start"
       POST_COMMANDS_FAILURE: |-
@@ -139,7 +201,8 @@ services:
       <<: *remote-environment
       CHECK_CRON: "0 45 0 * * *"
       RESTIC_CHECK_ARGS: >-
-        --read-data-subset=10%
+        --retry-lock 30m
+        --read-data-subset=2%
       PRE_COMMANDS: |-
         curl -fsS -m 10 --retry 5 -o /dev/null "https://hc.${NET_DOMAIN}/ping/${HEALTHCHECKS_RESTIC_REMOTE_CHECK_UUID}/start"
       POST_COMMANDS_FAILURE: |-

@@ -11,8 +11,8 @@ snapraid__data: {}
 snapraid__daemon_conf_file: /etc/snapraidd.conf
 snapraid__daemon_log_retention_days: 120
 snapraid__daemon_maintenance_schedule: "03:00"
-snapraid__daemon_sync_threshold_deletes: 0
-snapraid__daemon_sync_threshold_updates: 0
+snapraid__daemon_sync_threshold_deletes: 100
+snapraid__daemon_sync_threshold_updates: 500
 snapraid__daemon_scrub_percentage: 6
 snapraid__daemon_scrub_older_than: 15
 snapraid__daemon_touch_zero_subseconds: 1
