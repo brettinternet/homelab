@@ -65,7 +65,7 @@ services:
 
   cloudflared-tunnel:
     <<: *service
-    image: cloudflare/cloudflared:2026.10.7
+    image: cloudflare/cloudflared:2026.12.0
     container_name: cloudflared-tunnel
     environment:
       <<: *environment
@@ -90,7 +90,7 @@ services:
   # TODO: add anubis https://anubis.techaro.lol/docs/admin/environments/traefik
   traefik:
     <<: *service
-    image: traefik:v3.7
+    image: traefik:v3.8
     container_name: traefik
     networks: [default, socket-proxy]
     depends_on: [socket-proxy]

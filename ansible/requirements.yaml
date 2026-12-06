@@ -3,9 +3,9 @@ collections:
   - name: ansible.posix
     version: 2.2.2
   - name: community.general
-    version: 13.5.0
+    version: 14.1.0
   - name: community.sops
-    version: 2.5.0
+    version: 2.5.1
   # https://github.com/kewlfft/ansible-aur
   - name: kewlfft.aur
     version: 0.13.0
