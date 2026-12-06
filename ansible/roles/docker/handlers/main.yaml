@@ -1,0 +1,6 @@
+---
+- name: Restart docker-image-prune timer
+  ansible.builtin.systemd:
+    name: docker-image-prune.timer
+    daemon_reload: true
+    state: restarted

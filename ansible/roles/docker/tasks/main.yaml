@@ -45,3 +45,28 @@
     sysctl_file: /etc/sysctl.d/99-sysctl.conf
     reload: true
   loop: "{{ {'net.core.rmem_max': 2500000, 'net.core.wmem_max': 2500000} | dict2items }}"
+
+- name: Install docker image prune service
+  ansible.builtin.template:
+    src: docker-image-prune.service.j2
+    dest: /etc/systemd/system/docker-image-prune.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart docker-image-prune timer
+
+- name: Install docker image prune timer
+  ansible.builtin.template:
+    src: docker-image-prune.timer.j2
+    dest: /etc/systemd/system/docker-image-prune.timer
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart docker-image-prune timer
+
+- name: Enable docker image prune timer
+  ansible.builtin.systemd:
+    name: docker-image-prune.timer
+    daemon_reload: true
+    enabled: true
+    state: started

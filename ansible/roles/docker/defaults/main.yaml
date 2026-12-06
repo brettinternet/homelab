@@ -1,0 +1,5 @@
+---
+# Systemd OnCalendar schedule for pruning unused Docker images.
+docker__prune_calendar: "Sun *-*-* 04:00:00"
+# Keep unused images newer than this for quick rollbacks.
+docker__prune_until: "168h"
