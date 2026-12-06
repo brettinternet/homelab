@@ -1,10 +1,24 @@
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/evilmartians/lefthook/master/schema.json
 
+glob_matcher: doublestar
+
 pre-commit:
   parallel: true
   jobs:
-    - name: Run checks
-      run: task check
+    - name: Check staged YAML formatting
+      glob: "**/*.{yaml,yml}"
+      run: scripts/prettier-check-staged.sh {staged_files}
+    - name: Lint staged shell scripts
+      glob: "**/*.{sh,bash}"
+      run: mise exec shellcheck -- shellcheck {staged_files}
+    - name: Verify SOPS encryption
+      glob: "**/*.sops.*"
+      run: mise exec -- task sops:check
     - name: Check for secret leaks
-      run: betterleaks git --pre-commit --redact --staged --verbose --no-banner
+      run: mise exec betterleaks -- betterleaks git --pre-commit --redact --staged --verbose --no-banner
+
+commit-msg:
+  jobs:
+    - name: Check commit message
+      run: scripts/check-commit-message {1}

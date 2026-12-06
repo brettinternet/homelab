@@ -45,6 +45,15 @@ tasks:
       - task: sops:init
       - task: ansible:init
 
+  check:staged:
+    desc: Run fast pre-commit checks scoped to staged files
+    aliases: [check-staged]
+    cmd: mise exec lefthook -- lefthook run pre-commit
+
+  security:
+    desc: Scan Git history for leaked secrets
+    cmd: mise exec betterleaks -- betterleaks git --redact --verbose --no-banner
+
   check:
     desc: Run checks
     cmds:

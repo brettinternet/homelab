@@ -15,7 +15,7 @@ tasks:
   mise:
     desc: Install workstation dependencies
     cmds:
-      - mise trust --silent -a
+      - mise trust --silent
       - mise install
     preconditions:
       - sh: command -v mise
@@ -31,12 +31,14 @@ tasks:
       - command -v direnv
       - test -f .envrc
 
+  upgrade:
+    desc: Upgrade pinned project tools and rewrite mise.toml
+    cmd: mise upgrade --bump --local
+
   lefthook:
     desc: Install Lefthook
-    cmds:
-      - lefthook install
+    cmd: mise exec lefthook -- lefthook install
     preconditions:
-      - command -v lefthook
       - test -f lefthook.yaml
 
   python:

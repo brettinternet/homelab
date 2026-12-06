@@ -7,18 +7,23 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 concurrency:
-  group: ${{ github.ref }}-${{ github.workflow }}
-  cancel-in-progress: true
+  group: lint-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   sops:
     name: sops-check
     runs-on: ubuntu-latest
-    if: "!contains(github.event.head_commit.message, 'skipci')"
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-      - uses: jdx/mise-action@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@236a21c3b91f5db6d4e174b348674a0f0caac06d # v5.2.9
         with:
           install_args: task
       - run: task sops:check
@@ -26,10 +31,12 @@ jobs:
   shellcheck:
     name: shellcheck
     runs-on: ubuntu-latest
-    if: "!contains(github.event.head_commit.message, 'skipci')"
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-      - uses: jdx/mise-action@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@236a21c3b91f5db6d4e174b348674a0f0caac06d # v5.2.9
         with:
           install_args: shellcheck
       - run: >-
@@ -37,15 +44,18 @@ jobs:
           \( -name '*.sh' -o -name '*.bash' -o -name '*.ksh' -o -name '*.bashrc'
           -o -name '*.bash_profile' -o -name '*.bash_login' -o -name '*.bash_logout' \)
           -not -path "./.venv/*"
+          -not -path "./.worktrees/*"
           -print0 | xargs -0 shellcheck
 
   prettier:
     name: prettier
     runs-on: ubuntu-latest
-    if: "!contains(github.event.head_commit.message, 'skipci')"
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-      - uses: jdx/mise-action@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@236a21c3b91f5db6d4e174b348674a0f0caac06d # v5.2.9
         with:
           install_args: node bun prettier
       - run: prettier --check "**/*.{yaml,yml}"
@@ -53,10 +63,12 @@ jobs:
   ansible-lint:
     name: ansible-lint
     runs-on: ubuntu-latest
-    if: "!contains(github.event.head_commit.message, 'skipci')"
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - uses: jdx/mise-action@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@236a21c3b91f5db6d4e174b348674a0f0caac06d # v5.2.9
         with:
           install_args: python uv task
       - run: uv pip install -r requirements.txt
