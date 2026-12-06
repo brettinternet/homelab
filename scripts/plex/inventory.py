@@ -14,6 +14,9 @@ def tags(item, attr):
     return sorted(t.tag for t in getattr(item, attr, []) or [])
 
 
+if len(sys.argv) != 2:
+    sys.exit("Usage: inventory.py <output.json>")
+
 plex = PlexServer()
 snapshot = {"server": plex.friendlyName, "libraries": []}
 
