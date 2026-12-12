@@ -30,7 +30,7 @@ services:
 
   atuin:
     <<: *options
-    image: ghcr.io/atuinsh/atuin:18.26.0
+    image: ghcr.io/atuinsh/atuin:18.28.0
     container_name: atuin
     command: start
     user: "${PUID}:${PGID}"
