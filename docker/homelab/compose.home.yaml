@@ -89,7 +89,7 @@ services:
 
   larapaper:
     <<: *options
-    image: ghcr.io/usetrmnl/larapaper:0.51.0
+    image: ghcr.io/usetrmnl/larapaper:0.51.1
     container_name: larapaper
     environment:
       <<: *environment
