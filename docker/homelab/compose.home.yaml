@@ -8,7 +8,7 @@ x-options: &options
 services:
   homeassistant:
     <<: *options
-    image: ghcr.io/home-assistant/home-assistant:2026.12.0
+    image: ghcr.io/home-assistant/home-assistant:2026.12.2
     container_name: homeassistant
     network_mode: host
     cap_add:
