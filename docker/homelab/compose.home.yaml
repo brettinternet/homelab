@@ -36,7 +36,7 @@ services:
 
   esphome:
     <<: *options
-    image: ghcr.io/esphome/esphome:2026.11.2
+    image: ghcr.io/esphome/esphome:2026.11.3
     container_name: esphome
     environment:
       <<: *environment
