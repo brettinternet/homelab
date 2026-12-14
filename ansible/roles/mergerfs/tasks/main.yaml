@@ -19,7 +19,7 @@
     src: "{{ item.key }}"
     path: "{{ item.value }}"
     fstype: xfs
-    opts: defaults
+    opts: defaults,nofail,x-systemd.device-timeout=30s
     state: mounted
   loop: "{{ mergerfs__disks | dict2items }}"
   loop_control:
@@ -33,13 +33,25 @@
 
 # `state: mounted` would remount on option changes, and remounting FUSE stacks
 # another mergerfs instance instead of applying the options.
+# `x-systemd.requires=` orders the pool after all data disks and refuses to mount
+# degraded onto `/` if a disk is missing; `nofail` still lets the host boot to SSH.
 - name: Add pool to fstab
   ansible.posix.mount:
     src: "{{ mergerfs__branches }}"
     path: "{{ mergerfs__pool_dir }}"
     fstype: fuse.mergerfs
-    opts: "{{ mergerfs__options | join(',') }}"
+    opts: "{{ (mergerfs__options + ['nofail'] + mergerfs__pool_requires) | join(',') }}"
     state: present
+  vars:
+    mergerfs__branch_regex: >-
+      ^{{ mergerfs__branches | regex_escape | replace('\*', '.*') }}$
+    mergerfs__pool_requires: >-
+      {{
+        mergerfs__disks.values()
+        | select('match', mergerfs__branch_regex)
+        | map('regex_replace', '^', 'x-systemd.requires=')
+        | list
+      }}
   register: mergerfs__fstab_result
 
 - name: Check pool is mounted
