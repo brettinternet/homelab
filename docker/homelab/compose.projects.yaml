@@ -64,7 +64,7 @@ services:
       traefik.http.routers.agent.rule: Host(`agent.${PUBLIC_DOMAIN}`)
       traefik.http.routers.agent.entrypoints: websecure
       traefik.http.routers.agent.service: agent
-      traefik.http.routers.agent-pair.rule: Host(`agent.${PUBLIC_DOMAIN}`) && Path(`/usp/v0/pair`)
+      traefik.http.routers.agent-pair.rule: Host(`agent.${PUBLIC_DOMAIN}`) && Path(`/usp/v1/pair`)
       traefik.http.routers.agent-pair.entrypoints: websecure
       traefik.http.routers.agent-pair.priority: "100"
       traefik.http.routers.agent-pair.middlewares: agent-pair-ratelimit
