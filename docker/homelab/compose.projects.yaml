@@ -31,3 +31,44 @@ services:
       traefik.http.routers.slackbot.rule: Host(`bot.${PUBLIC_DOMAIN}`)
       traefik.http.routers.slackbot.entrypoints: websecure
       traefik.http.services.slackbot.loadbalancer.server.port: 4200
+
+  agent:
+    <<: *options
+    image: ghcr.io/brettinternet/agent:latest
+    container_name: agent
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s
+    environment:
+      <<: *environment
+      AGENT_STATE_DIR: /app/.state
+      AGENT_SHUTDOWN_DRAIN_MS: "25000"
+      AGENT_PROVIDER: openai
+      OPENAI_API_KEY: "${OPENAI_API_KEY}"
+      UNHARNESS_ENABLED: "true"
+      UNHARNESS_BIND: 0.0.0.0
+      UNHARNESS_PORT: "4174"
+      UNHARNESS_PUBLIC_URL: "https://agent.${PUBLIC_DOMAIN}"
+      UNHARNESS_WEB_DIST_DIR: /srv/unharness-web
+    volumes:
+      - "${CONFIG_DIR}/agent:/app/.state"
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.agent.rule: Host(`agent.${PUBLIC_DOMAIN}`)
+      traefik.http.routers.agent.entrypoints: websecure
+      traefik.http.routers.agent.service: agent
+      traefik.http.routers.agent-pair.rule: Host(`agent.${PUBLIC_DOMAIN}`) && Path(`/usp/v0/pair`)
+      traefik.http.routers.agent-pair.entrypoints: websecure
+      traefik.http.routers.agent-pair.priority: "100"
+      traefik.http.routers.agent-pair.middlewares: agent-pair-ratelimit
+      traefik.http.routers.agent-pair.service: agent
+      traefik.http.middlewares.agent-pair-ratelimit.ratelimit.average: "5"
+      traefik.http.middlewares.agent-pair-ratelimit.ratelimit.burst: "10"
+      traefik.http.middlewares.agent-pair-ratelimit.ratelimit.period: 1m
+      traefik.http.services.agent.loadbalancer.server.port: "4174"
+      traefik.http.services.agent.loadbalancer.responseforwarding.flushinterval: 100ms
