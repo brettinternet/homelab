@@ -132,6 +132,9 @@ services:
         --exclude=/data/tautulli/tautulli.db*
         --exclude=/data/calibre-web/app.db*
         --exclude=/data/slackbot/aichat_context.db*
+        --exclude=/data/agent/app.sqlite*
+        --exclude=/data/agent/session.sqlite*
+        --exclude=/data/agent/owner.sqlite*
         --verbose
       RESTIC_FORGET_ARGS: >-
         --retry-lock 30m
@@ -142,7 +145,7 @@ services:
         --keep-monthly 12
       PRE_COMMANDS: |-
         curl -fsS -m 10 --retry 5 -o /dev/null "https://hc.${NET_DOMAIN}/ping/${HEALTHCHECKS_RESTIC_REMOTE_BACKUP_UUID}/start"
-        sh /config/snapshot-sqlite.sh homeassistant/home-assistant_v2.db homeassistant/zigbee.db frigate/frigate.db linkding/db.sqlite3 mealie/mealie.db larapaper/database/database.sqlite seerr/db/db.sqlite3 tautulli/tautulli.db calibre-web/app.db slackbot/aichat_context.db
+        sh /config/snapshot-sqlite.sh homeassistant/home-assistant_v2.db homeassistant/zigbee.db frigate/frigate.db linkding/db.sqlite3 mealie/mealie.db larapaper/database/database.sqlite seerr/db/db.sqlite3 tautulli/tautulli.db calibre-web/app.db slackbot/aichat_context.db agent/app.sqlite agent/session.sqlite
         for db in atuin miniflux sparkyfitness_db; do test -s "/data/postgres-backups/$$db.sql" && find "/data/postgres-backups/$$db.sql" -mmin -1500 | grep -q .; done
       POST_COMMANDS_FAILURE: |-
         curl -fsS -m 10 --retry 5 -o /dev/null "https://hc.${NET_DOMAIN}/ping/${HEALTHCHECKS_RESTIC_REMOTE_BACKUP_UUID}/fail"
@@ -150,6 +153,8 @@ services:
         curl -fsS -m 10 --retry 5 -o /dev/null "https://hc.${NET_DOMAIN}/ping/${HEALTHCHECKS_RESTIC_REMOTE_BACKUP_UUID}"
     volumes: &backup-volumes
       - "${CONFIG_DIR}/restic:/config:ro"
+      - "${CONFIG_DIR}/agent:/data/agent"
+      - "${CONFIG_DIR}/agent-config:/data/agent-config"
       - "${CONFIG_DIR}/calibre-web:/data/calibre-web"
       - "${CONFIG_DIR}/esphome:/data/esphome"
       - "${CONFIG_DIR}/frigate:/data/frigate"
