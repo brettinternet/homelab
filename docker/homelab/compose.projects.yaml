@@ -90,7 +90,7 @@ services:
       traefik.http.routers.agent-inbox.service: agent-inbox
       traefik.http.middlewares.agent-inbox-allowlist.ipallowlist.sourcerange: "${VAULTWARDEN_ADMIN_ALLOWED_NETWORKS:?err}"
       # Path-scoped webhook router allowing sienna (Uptime Kuma / Healthchecks) onto ntfy adapter + healthz only (never /mcp or /v1/events)
-      traefik.http.routers.agent-inbox-webhooks.rule: Host(`agent-inbox.${PRIVATE_DOMAIN}`) && (PathPrefix(`/ntfy/`) || Path(`/healthz`))
+      traefik.http.routers.agent-inbox-webhooks.rule: Host(`agent-inbox.${PRIVATE_DOMAIN}`) && (Path(`/ntfy`) || PathPrefix(`/ntfy/`) || Path(`/healthz`))
       traefik.http.routers.agent-inbox-webhooks.entrypoints: websecure
       traefik.http.routers.agent-inbox-webhooks.priority: "100"
       traefik.http.routers.agent-inbox-webhooks.middlewares: agent-inbox-webhooks-allowlist
