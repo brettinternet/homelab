@@ -17,6 +17,34 @@ Make sure the checks passes after each change. Keep working until all checks pas
 task check   # runs lint checks
 ```
 
+## Deploying Docker Services
+
+Stacks are `homelab` (host `harambe`) and `net` (host `sienna`).
+
+Redeploy a single service when only compose/env changed:
+
+```sh
+task docker:<stack> run=compose -- up -d <service>
+# Pull latest image and/or force recreate in one SOPS decrypt:
+task docker:<stack> run=compose -- up -d --pull always --force-recreate <service>
+```
+
+If files under `docker/<stack>/config/` changed, run the full stack deploy instead—`run=compose` does not sync `config/` or set `CONFIG_HASH`:
+
+```sh
+task docker:<stack> run=up
+```
+
+Validate or inspect a service:
+
+```sh
+task docker:<stack> run=verify
+task docker:<stack> run=compose -- ps <service>
+task docker:<stack> run=compose -- logs --tail 50 <service>
+```
+
+Each `task docker:*` invocation decrypts `sops.env` (which may trigger a Touch ID prompt), so combine flags into one command rather than running separate `pull` and `up` calls.
+
 ## Structure
 
 - `ansible/` — playbooks, roles, and host vars (some encrypted with SOPS)
