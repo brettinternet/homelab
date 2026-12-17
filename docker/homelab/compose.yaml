@@ -15,6 +15,8 @@ networks:
   # Isolated bridge for Docker API consumers so app containers on `default` cannot
   # query socket-proxy (CONTAINERS=1 exposes container Config.Env secrets).
   socket-proxy: {}
+  # Dedicated read-only bridge for the personal agent (CONTAINERS=1 + ALLOW_LOGS=1, POST=0).
+  agent-docker-ro: {}
 
 services:
   # Filtered Docker API for socket consumers: read-only containers/images plus
@@ -31,6 +33,25 @@ services:
       ALLOW_RESTARTS: 1 # autoheal
     ports:
       - 127.0.0.1:2375:2375 # beszel-agent runs on the host network
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    read_only: true
+    tmpfs: [/run]
+
+  # Strictly read-only Docker API proxy for the personal agent (containers + logs only; no restarts/exec/writes).
+  agent-socket-proxy:
+    <<: *service
+    image: lscr.io/linuxserver/socket-proxy:3.4.9-r0-ls109
+    container_name: agent-socket-proxy
+    networks: [agent-docker-ro]
+    environment:
+      <<: *environment
+      CONTAINERS: 1
+      ALLOW_LOGS: 1
+      POST: 0
+      ALLOW_RESTARTS: 0
+      EXEC: 0
+      SECRETS: 0
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     read_only: true
@@ -54,8 +75,11 @@ services:
       DIUN_PROVIDERS_DOCKER: "true"
       DIUN_PROVIDERS_DOCKER_WATCHBYDEFAULT: "true"
       DIUN_PROVIDERS_DOCKER_ENDPOINT: tcp://socket-proxy:2375
-      DIUN_NOTIF_PUSHOVER_TOKEN: "${PUSHOVER_DIUN_TOKEN}"
-      DIUN_NOTIF_PUSHOVER_RECIPIENT: "${PUSHOVER_USER_KEY}"
+      DIUN_NOTIF_NTFY_ENDPOINT: http://agent:8766/ntfy
+      DIUN_NOTIF_NTFY_TOPIC: diun
+      DIUN_NOTIF_NTFY_TOKEN: "${DIUN_NTFY_TOKEN}"
+      DIUN_NOTIF_NTFY_PRIORITY: "2"
+      DIUN_NOTIF_NTFY_TAGS: package
     healthcheck:
       test: [CMD, diun, healthcheck]
       interval: 30s

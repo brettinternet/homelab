@@ -36,6 +36,8 @@ services:
     <<: *options
     image: ghcr.io/brettinternet/agent:latest
     container_name: agent
+    networks: [default, agent-docker-ro]
+    depends_on: [agent-socket-proxy]
     read_only: true
     tmpfs:
       - /tmp:size=64m,noexec,nosuid
@@ -57,6 +59,11 @@ services:
       WATCH_INGEST_TOKEN: "${AGENT_WATCH_INGEST_TOKEN:-}"
       TELEGRAM_BOT_TOKEN: "${AGENT_TELEGRAM_BOT_TOKEN:-}"
       TELEGRAM_ALLOWED_USERS: "${AGENT_TELEGRAM_ALLOWED_USERS:-}"
+      LINKDING_API_TOKEN: "${LINKDING_API_TOKEN:-}"
+      ADGUARD_USERNAME: "${ADGUARD_USERNAME:-}"
+      ADGUARD_PASSWORD: "${ADGUARD_PASSWORD:-}"
+      HEALTHCHECKS_HOMELAB_API_KEY: "${HEALTHCHECKS_HOMELAB_API_KEY:-}"
+      HEALTHCHECKS_DEV_API_KEY: "${HEALTHCHECKS_DEV_API_KEY:-}"
       UNHARNESS_ENABLED: "true"
       UNHARNESS_BIND: 0.0.0.0
       UNHARNESS_PORT: "4174"

@@ -16,7 +16,7 @@ pre-commit:
       glob: "**/*.sops.*"
       run: mise exec -- task sops:check
     - name: Check for secret leaks
-      run: mise exec betterleaks -- betterleaks git --pre-commit --redact --staged --verbose --no-banner
+      run: git diff --cached | mise exec betterleaks -- betterleaks stdin --redact --no-banner
 
 commit-msg:
   jobs:

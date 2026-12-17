@@ -56,8 +56,11 @@ services:
       DIUN_PROVIDERS_DOCKER: "true"
       DIUN_PROVIDERS_DOCKER_WATCHBYDEFAULT: "true"
       DIUN_PROVIDERS_DOCKER_ENDPOINT: tcp://socket-proxy:2375
-      DIUN_NOTIF_PUSHOVER_TOKEN: "${PUSHOVER_DIUN_TOKEN}"
-      DIUN_NOTIF_PUSHOVER_RECIPIENT: "${PUSHOVER_USER_KEY}"
+      DIUN_NOTIF_NTFY_ENDPOINT: "https://agent-inbox.${HOMELAB_PRIVATE_DOMAIN}/ntfy"
+      DIUN_NOTIF_NTFY_TOPIC: diun
+      DIUN_NOTIF_NTFY_TOKEN: "${DIUN_NTFY_TOKEN}"
+      DIUN_NOTIF_NTFY_PRIORITY: "2"
+      DIUN_NOTIF_NTFY_TAGS: package
     healthcheck:
       test: [CMD, diun, healthcheck]
       interval: 30s
