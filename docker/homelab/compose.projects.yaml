@@ -70,7 +70,7 @@ services:
       - "${CONFIG_DIR}/agent-config/ssh:/home/bun/.ssh:ro"
     labels:
       traefik.enable: "true"
-      traefik.http.routers.agent.rule: Host(`agent.${PUBLIC_DOMAIN}`)
+      traefik.http.routers.agent.rule: Host(`agent.${PUBLIC_DOMAIN}`) && !Path(`/healthz`)
       traefik.http.routers.agent.entrypoints: websecure
       traefik.http.routers.agent.service: agent
       traefik.http.routers.agent-pair.rule: Host(`agent.${PUBLIC_DOMAIN}`) && Path(`/usp/v1/pair`)
@@ -81,6 +81,7 @@ services:
       traefik.http.middlewares.agent-pair-ratelimit.ratelimit.average: "5"
       traefik.http.middlewares.agent-pair-ratelimit.ratelimit.burst: "10"
       traefik.http.middlewares.agent-pair-ratelimit.ratelimit.period: 1m
+      traefik.http.middlewares.agent-pair-ratelimit.ratelimit.sourcecriterion.ipstrategy.excludedips: "${DOCKER_SUBNET}"
       traefik.http.services.agent.loadbalancer.server.port: "4174"
       traefik.http.services.agent.loadbalancer.responseforwarding.flushinterval: 100ms
       # Private LAN-only router for authenticated Agent Inbox MCP + HTTP events (never on PUBLIC_DOMAIN / tunnel)
