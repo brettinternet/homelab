@@ -75,6 +75,8 @@ services:
       - "${CONFIG_DIR}/agent-config/SOUL.local.md:/app/SOUL.local.md:ro"
       - "${CONFIG_DIR}/agent-config/skills:/app/skills:ro"
       - "${CONFIG_DIR}/agent-config/ssh:/home/bun/.ssh:ro"
+      - "/var/log/snapraid:/host-logs/snapraid:ro"
+      - "/var/log/pacman.log:/host-logs/pacman.log:ro"
     labels:
       traefik.enable: "true"
       traefik.http.routers.agent.rule: Host(`agent.${PUBLIC_DOMAIN}`) && !Path(`/healthz`)
