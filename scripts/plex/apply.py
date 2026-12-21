@@ -37,12 +37,12 @@ from plexapi.server import PlexServer
 
 VISIBILITY = {"recommended": "promotedToRecommended", "home": "promotedToOwnHome", "shared": "promotedToSharedHome"}
 
-if len(sys.argv) < 2:
+if len(sys.argv) not in (2, 3) or (len(sys.argv) == 3 and sys.argv[2] != "--apply"):
     sys.exit("Usage: apply.py <plan.yaml> [--apply]")
 
 with open(sys.argv[1]) as plan_file:
     plan = yaml.safe_load(plan_file) or {}
-apply = "--apply" in sys.argv[2:]
+apply = len(sys.argv) == 3
 plex = PlexServer()
 
 
