@@ -200,7 +200,7 @@ services:
       <<: *environment
       TIMEZONE: "${TIMEZONE}"
       HERALD_SETUP_TYPE: auto
-      LOG_LEVEL: info
+      STATE_PATH: /config
       DOCKER_API_URL: tcp://socket-proxy:2375
       DOCKER_EXPOSE_CONTAINERS: "FALSE"
       DOCKER_PROCESS_EXISTING: "TRUE"
