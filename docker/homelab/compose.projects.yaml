@@ -80,9 +80,15 @@ services:
       - "/var/log/pacman.log:/host-logs/pacman.log:ro"
     labels:
       traefik.enable: "true"
-      traefik.http.routers.agent.rule: Host(`agent.${PUBLIC_DOMAIN}`) && !Path(`/healthz`)
+      # Bare Host() rule so cloudflare-companion discovers and publishes the CNAME
+      traefik.http.routers.agent.rule: Host(`agent.${PUBLIC_DOMAIN}`)
       traefik.http.routers.agent.entrypoints: websecure
       traefik.http.routers.agent.service: agent
+      traefik.http.routers.agent-healthz.rule: Host(`agent.${PUBLIC_DOMAIN}`) && Path(`/healthz`)
+      traefik.http.routers.agent-healthz.entrypoints: websecure
+      traefik.http.routers.agent-healthz.priority: "100"
+      traefik.http.routers.agent-healthz.middlewares: agent-inbox-allowlist
+      traefik.http.routers.agent-healthz.service: agent
       traefik.http.routers.agent-pair.rule: Host(`agent.${PUBLIC_DOMAIN}`) && Path(`/usp/v1/pair`)
       traefik.http.routers.agent-pair.entrypoints: websecure
       traefik.http.routers.agent-pair.priority: "100"
