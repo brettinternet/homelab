@@ -190,21 +190,26 @@ services:
       # SAMEORIGIN, not frameDeny: Vaultwarden's WebAuthn 2FA login runs in a same-origin iframe
       traefik.http.middlewares.default-headers.headers.customFrameOptionsValue: SAMEORIGIN
 
-  cloudflare-companion:
+  herald:
     <<: *service
-    image: ghcr.io/tiredofit/docker-traefik-cloudflare-companion:latest
-    container_name: cloudflare-companion
+    image: ghcr.io/nfrastack/herald:3.0.0
+    container_name: herald
     networks: [default, socket-proxy]
     depends_on: [socket-proxy]
     environment:
       <<: *environment
-      DOCKER_HOST: tcp://socket-proxy:2375
       TIMEZONE: "${TIMEZONE}"
-      TRAEFIK_VERSION: 2
-      CF_TOKEN: "${CLOUDFLARE_API_TOKEN:?err}"
-      TARGET_DOMAIN: "tunnel.${PUBLIC_DOMAIN}"
-      DOMAIN1: "${PUBLIC_DOMAIN}"
-      DOMAIN1_ZONE_ID: "${CLOUDFLARE_PUBLIC_DOMAIN_ZONE_ID}"
-      DOMAIN1_PROXIED: "true"
-      DOMAIN1_EXCLUDED_SUB_DOMAINS: "*.internal.${PUBLIC_DOMAIN},*heim.${PUBLIC_DOMAIN}"
-      ENABLE_ZABBIX: "false"
+      HERALD_SETUP_TYPE: auto
+      LOG_LEVEL: info
+      DOCKER_API_URL: tcp://socket-proxy:2375
+      DOCKER_EXPOSE_CONTAINERS: "FALSE"
+      DOCKER_PROCESS_EXISTING: "TRUE"
+      DOCKER_RECORD_REMOVE_ON_STOP: "FALSE"
+      CLOUDFLARE_API_TOKEN: "${CLOUDFLARE_API_TOKEN:?err}"
+      DOMAIN_01_NAME: "${PUBLIC_DOMAIN}"
+      DOMAIN_01_ZONE_ID: "${CLOUDFLARE_PUBLIC_DOMAIN_ZONE_ID}"
+      DOMAIN_01_RECORD_TYPE: CNAME
+      DOMAIN_01_RECORD_TARGET: "tunnel.${PUBLIC_DOMAIN}"
+      DOMAIN_01_RECORD_TTL: "1"
+      DOMAIN_01_RECORD_PROXIED: "TRUE"
+      DOMAIN_01_RECORD_UPDATE_EXISTING: "TRUE"

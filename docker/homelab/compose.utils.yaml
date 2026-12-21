@@ -23,6 +23,7 @@ services:
     # mealie ships its own HEALTHCHECK (curl /api/app/about); just enable autoheal
     labels:
       autoheal: "true"
+      nfrastack.herald.enable: "true"
       traefik.enable: "true"
       traefik.http.routers.mealie.rule: Host(`recipes.${PUBLIC_DOMAIN}`)
       traefik.http.routers.mealie.entrypoints: websecure
@@ -78,6 +79,7 @@ services:
     # linkding ships its own HEALTHCHECK (curl /health); just enable autoheal
     labels:
       autoheal: "true"
+      nfrastack.herald.enable: "true"
       traefik.enable: "true"
       traefik.http.routers.linkding.rule: Host(`bookmarks.${PUBLIC_DOMAIN}`)
       traefik.http.routers.linkding.entrypoints: websecure
@@ -106,6 +108,7 @@ services:
       start_period: 20s
     labels:
       autoheal: "true"
+      nfrastack.herald.enable: "true"
       traefik.enable: "true"
       traefik.http.routers.miniflux.rule: Host(`rss.${PUBLIC_DOMAIN}`)
       traefik.http.routers.miniflux.entrypoints: websecure

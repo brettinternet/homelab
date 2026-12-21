@@ -131,6 +131,7 @@ services:
       retries: 3
       start_period: 120s
     labels:
+      nfrastack.herald.enable: "true"
       traefik.enable: "true"
       traefik.http.routers.plex.rule: Host(`plex.${PUBLIC_DOMAIN}`)
       traefik.http.routers.plex.entrypoints: websecure
@@ -151,6 +152,7 @@ services:
       retries: 3
       start_period: 45s
     labels:
+      nfrastack.herald.enable: "true"
       traefik.enable: "true"
       traefik.http.routers.overseer.rule: Host(`request.${PUBLIC_DOMAIN}`)
       traefik.http.services.overseer.loadbalancer.server.port: 5055
@@ -309,6 +311,7 @@ services:
       start_period: 90s
     labels:
       autoheal: "true"
+      nfrastack.herald.enable: "true"
       traefik.enable: "true"
       traefik.http.routers.calibre-web.rule: Host(`books.${PUBLIC_DOMAIN}`)
       traefik.http.services.calibre-web.loadbalancer.server.port: 8083
