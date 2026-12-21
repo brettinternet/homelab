@@ -176,6 +176,9 @@ services:
       - agent-playwright-browser:8931,localhost:8931,127.0.0.1:8931
     environment:
       <<: *environment
+      HOME: "/tmp"
+      XDG_CONFIG_HOME: "/tmp/.config"
+      XDG_CACHE_HOME: "/tmp/.cache"
       HTTP_PROXY: "http://agent-browser-egress-proxy:3128"
       HTTPS_PROXY: "http://agent-browser-egress-proxy:3128"
       NO_PROXY: ""
