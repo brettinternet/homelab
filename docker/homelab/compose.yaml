@@ -17,6 +17,11 @@ networks:
   socket-proxy: {}
   # Dedicated read-only bridge for the personal agent (CONTAINERS=1 + ALLOW_LOGS=1, POST=0).
   agent-docker-ro: {}
+  # Internal-only bridge for the Playwright MCP browser sidecar and deny-private egress proxy (zero direct internet route).
+  agent-browser-internal:
+    internal: true
+  # Outbound internet bridge attached ONLY to agent-browser-egress-proxy (never to agent-playwright-browser).
+  agent-browser-egress: {}
 
 services:
   # Filtered Docker API for socket consumers: read-only containers/images plus

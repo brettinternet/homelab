@@ -37,8 +37,8 @@ services:
     <<: *options
     image: ghcr.io/brettinternet/agent:latest
     container_name: agent
-    networks: [default, agent-docker-ro]
-    depends_on: [agent-socket-proxy]
+    networks: [default, agent-docker-ro, agent-browser-internal]
+    depends_on: [agent-socket-proxy, agent-playwright-browser]
     read_only: true
     tmpfs:
       - /tmp:size=64m,noexec,nosuid
@@ -117,3 +117,65 @@ services:
       traefik.http.routers.agent-inbox-webhooks.service: agent-inbox
       traefik.http.middlewares.agent-inbox-webhooks-allowlist.ipallowlist.sourcerange: "${VAULTWARDEN_ADMIN_ALLOWED_NETWORKS:?err},10.1.0.5/32"
       traefik.http.services.agent-inbox.loadbalancer.server.port: "8766"
+
+  # Deny-private forward HTTP/HTTPS egress proxy for the Playwright MCP sidecar.
+  agent-browser-egress-proxy:
+    <<: *options
+    image: ghcr.io/brettinternet/agent-browser-proxy:latest
+    container_name: agent-browser-egress-proxy
+    networks: [agent-browser-internal, agent-browser-egress]
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 256m
+    cpus: "0.5"
+    environment:
+      <<: *environment
+      EGRESS_PROXY_BIND: "0.0.0.0"
+      EGRESS_PROXY_PORT: "3128"
+
+  # Hardened Playwright MCP browser verification sidecar (isolated, headless, read-only).
+  # Attached ONLY to agent-browser-internal (internal: true); sole egress path is agent-browser-egress-proxy.
+  agent-playwright-browser:
+    <<: *options
+    image: mcr.microsoft.com/playwright/mcp:v0.0.68
+    container_name: agent-playwright-browser
+    networks: [agent-browser-internal]
+    depends_on: [agent-browser-egress-proxy]
+    init: true
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: 1536m
+    cpus: "1.5"
+    shm_size: 512m
+    tmpfs:
+      - /tmp:size=256m,nosuid,nodev
+    entrypoint:
+      - node
+    command:
+      - /app/cli.js
+      - --headless
+      - --browser
+      - chromium
+      - --no-sandbox
+      - --isolated
+      - --proxy-server
+      - http://agent-browser-egress-proxy:3128
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8931"
+      - --allowed-hosts
+      - agent-playwright-browser:8931,localhost:8931,127.0.0.1:8931
+    environment:
+      <<: *environment
+      HTTP_PROXY: "http://agent-browser-egress-proxy:3128"
+      HTTPS_PROXY: "http://agent-browser-egress-proxy:3128"
+      NO_PROXY: ""
