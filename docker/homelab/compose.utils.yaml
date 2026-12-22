@@ -54,7 +54,7 @@ services:
 
   atuin-postgres:
     <<: *options
-    image: postgres:18.7-alpine
+    image: postgres:19.0-alpine
     container_name: atuin-postgres
     environment:
       <<: *environment
@@ -116,7 +116,7 @@ services:
 
   miniflux-postgres:
     <<: *options
-    image: postgres:18.7-alpine
+    image: postgres:19.0-alpine
     container_name: miniflux-postgres
     environment:
       <<: *environment
@@ -134,7 +134,7 @@ services:
 
   sparkyfitness-db:
     <<: *options
-    image: postgres:18.7-alpine
+    image: postgres:19.0-alpine
     container_name: sparkyfitness-db
     environment:
       <<: *environment
