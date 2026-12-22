@@ -44,7 +44,7 @@ services:
   # Amcrest: https://amcrest.com/forum/amcrest-smart-home-f32/ad410-rtsp-streams-t16618.html
   frigate:
     <<: *options
-    image: ghcr.io/blakeblackshear/frigate:0.18.3
+    image: ghcr.io/blakeblackshear/frigate:0.18.4
     container_name: frigate
     networks: [default]
     cap_add: [CAP_PERFMON]
