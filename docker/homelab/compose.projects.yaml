@@ -75,7 +75,7 @@ services:
       - "${CONFIG_DIR}/agent:/app/.state"
       - "${CONFIG_DIR}/agent-config/agent.local.yaml:/app/agent.local.yaml:ro"
       - "${CONFIG_DIR}/agent-config/SOUL.local.md:/app/SOUL.local.md:ro"
-      - "${CONFIG_DIR}/agent-config/skills:/app/skills:ro"
+      - "${CONFIG_DIR}/agent-config/skills:/app/skills.local:ro"
       - "${CONFIG_DIR}/agent-config/ssh:/home/bun/.ssh:ro"
       - "/var/log/snapraid:/host-logs/snapraid:ro"
       - "/var/log/pacman.log:/host-logs/pacman.log:ro"
