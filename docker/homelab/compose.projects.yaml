@@ -38,6 +38,8 @@ services:
     image: ghcr.io/brettinternet/agent:latest
     container_name: agent
     networks: [default, agent-docker-ro, agent-browser-internal]
+    ports:
+      - "127.0.0.1:8766:8766"
     depends_on: [agent-socket-proxy, agent-playwright-browser]
     read_only: true
     tmpfs:
