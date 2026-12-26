@@ -88,7 +88,7 @@ services:
   miniflux:
     <<: *options
     container_name: miniflux
-    image: ghcr.io/miniflux/miniflux:2.3.6
+    image: ghcr.io/miniflux/miniflux:2.3.7
     depends_on:
       miniflux-postgres:
         condition: service_healthy
