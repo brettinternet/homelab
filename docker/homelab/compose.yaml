@@ -22,6 +22,11 @@ networks:
     internal: true
   # Outbound internet bridge attached ONLY to agent-browser-egress-proxy (never to agent-playwright-browser).
   agent-browser-egress: {}
+  # Internal-only bridge for Pi Roam's credential-free agent sandbox (zero direct internet route).
+  pi-roam-sandbox-internal:
+    internal: true
+  # Outbound internet bridge attached ONLY to pi-roam-egress (never to pi-roam-sandbox).
+  pi-roam-sandbox-egress: {}
 
 services:
   # Filtered Docker API for socket consumers: read-only containers/images plus

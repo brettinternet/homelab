@@ -196,3 +196,91 @@ services:
       HTTP_PROXY: "http://agent-browser-egress-proxy:3128"
       HTTPS_PROXY: "http://agent-browser-egress-proxy:3128"
       NO_PROXY: ""
+
+  # Self-hosted Pi Roam assistant + multiplayer server (invite-only token auth, no public signups, Radius off).
+  # Publishes no host port; loopback-bridge.mjs forwards :8798 -> 127.0.0.1:8799 for traefik only.
+  pi-roam:
+    <<: *options
+    image: ghcr.io/brettinternet/pi-roam:latest
+    container_name: pi-roam
+    networks: [default, pi-roam-sandbox-internal]
+    command:
+      - node
+      - /etc/pi-roam/loopback-bridge.mjs
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 2g
+    environment:
+      <<: *environment
+      ROAM_BRIDGE_ALLOW: traefik
+      OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY}"
+    volumes:
+      - "${CONFIG_DIR}/pi-roam/data:/data"
+      - "${CONFIG_DIR}/pi-roam/backup:/backup"
+      - "${CONFIG_DIR}/pi-roam-config:/config/pi/server/default:ro"
+    tmpfs:
+      - /home/node:rw,nosuid,uid=1000,gid=1000,mode=0700,size=256m
+      - /data/cache:rw,noexec,nosuid,uid=1000,gid=1000,mode=0700,size=256m
+      - /tmp:rw,noexec,nosuid,size=256m
+    labels:
+      nfrastack.herald.enable: "true"
+      traefik.enable: "true"
+      traefik.http.routers.pi-roam.rule: Host(`pi.${PUBLIC_DOMAIN}`)
+      traefik.http.routers.pi-roam.entrypoints: websecure
+      traefik.http.services.pi-roam.loadbalancer.server.port: "8798"
+      traefik.http.services.pi-roam.loadbalancer.responseforwarding.flushinterval: 100ms
+
+  # Credential-free SSH sandbox machine for Pi Roam agent shells (mlkem768x25519-sha256 PQ KEX only).
+  # Attached ONLY to pi-roam-sandbox-internal; sole outbound path is pi-roam-egress.
+  pi-roam-sandbox:
+    <<: *options
+    image: ghcr.io/brettinternet/pi-roam-sandbox:latest
+    container_name: pi-roam-sandbox
+    networks: [pi-roam-sandbox-internal]
+    depends_on: [pi-roam-egress]
+    read_only: true
+    cap_drop:
+      - ALL
+    cap_add:
+      # sshd: privilege separation and switching to `agent`
+      - SETUID
+      - SETGID
+      - SYS_CHROOT
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 2g
+    pids_limit: 512
+    environment:
+      <<: *environment
+      SANDBOX_AUTHORIZED_KEYS: "${PI_ROAM_SANDBOX_AUTHORIZED_KEYS:-}"
+      SANDBOX_PROXY: http://pi-roam-egress:8888
+    volumes:
+      - pi_roam_sandbox_ssh:/etc/ssh/sandbox
+      - pi_roam_sandbox_home:/home/agent
+    tmpfs:
+      - /run:rw,nosuid,size=16m
+      - /tmp:rw,nosuid,size=512m
+
+  # Allowlisting HTTP(S) forward proxy (npm registry + GitHub) for pi-roam-sandbox.
+  pi-roam-egress:
+    <<: *options
+    image: ghcr.io/brettinternet/pi-roam-egress:latest
+    container_name: pi-roam-egress
+    networks: [pi-roam-sandbox-internal, pi-roam-sandbox-egress]
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    tmpfs:
+      - /run:rw,noexec,nosuid,size=1m
+      - /tmp:rw,noexec,nosuid,size=16m
+
+volumes:
+  pi_roam_sandbox_ssh: {}
+  pi_roam_sandbox_home: {}

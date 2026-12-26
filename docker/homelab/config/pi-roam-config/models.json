@@ -1,0 +1,10 @@
+{
+  "providers": {
+    "openrouter": {
+      "apiKey": "!printenv OPENROUTER_API_KEY"
+    },
+    "openai": {
+      "apiKey": "!printenv OPENAI_API_KEY"
+    }
+  }
+}

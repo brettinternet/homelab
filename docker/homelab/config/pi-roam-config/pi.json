@@ -1,0 +1,31 @@
+{
+  "$schema": "https://pi.dev/schemas/pi-roam.schema.json",
+  "port": 8799,
+  "plugins": {
+    "sources": ["/plugins"],
+    "off": ["pi.radius"],
+    "updateChecks": false
+  },
+  "kinds": {
+    "pi.tools.coding": {
+      "value": {
+        "disabled": ["read", "write", "edit", "bash", "manage"]
+      }
+    },
+    "pi.backup.backup": {
+      "value": {
+        "enabled": true,
+        "target": {
+          "type": "folder",
+          "settings": {
+            "machine": {
+              "thing": "pi.environments.this-device"
+            },
+            "path": "/backup"
+          }
+        }
+      },
+      "lock": true
+    }
+  }
+}
