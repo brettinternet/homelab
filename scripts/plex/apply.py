@@ -50,6 +50,10 @@ def int_keys(mapping):
     return {int(k): v for k, v in (mapping or {}).items()}
 
 
+def rating_key(item):
+    return int(item.ratingKey)
+
+
 def name(item):
     return f"{item.title} ({item.year})" if getattr(item, "year", None) else item.title
 
@@ -64,7 +68,7 @@ def fetch(ids):
 
 rematch = int_keys(plan.get("rematch"))
 for item in fetch(rematch):
-    hint = rematch[item.ratingKey] or {}
+    hint = rematch[rating_key(item)] or {}
     candidates = item.matches(title=hint.get("title"), year=hint.get("year"))
     if "guid" in hint:
         candidates = [c for c in candidates if c.guid == hint["guid"]]
@@ -79,7 +83,7 @@ for item in fetch(rematch):
 
 titles = int_keys(plan.get("titles"))
 for item in fetch(titles):
-    title = titles[item.ratingKey]
+    title = titles[rating_key(item)]
     if item.title != title:
         print(f"~ title {item.title!r} -> {title!r}")
         if apply:
@@ -87,7 +91,7 @@ for item in fetch(titles):
 
 remove_genres = int_keys(plan.get("remove_genres"))
 for item in fetch(remove_genres):
-    genres = [g.tag for g in item.genres if g.tag in remove_genres[item.ratingKey]]
+    genres = [g.tag for g in item.genres if g.tag in remove_genres[rating_key(item)]]
     if genres:
         print(f"- genre {genres}: {name(item)}")
         if apply:
@@ -95,7 +99,7 @@ for item in fetch(remove_genres):
 
 content_ratings = int_keys(plan.get("content_ratings"))
 for item in fetch(content_ratings):
-    rating = content_ratings[item.ratingKey]
+    rating = content_ratings[rating_key(item)]
     if item.contentRating != rating:
         print(f"~ rating {item.contentRating} -> {rating}: {name(item)}")
         if apply:
@@ -111,7 +115,8 @@ for label, ids in plan.get("labels", {}).items():
         if apply:
             plex.library.sectionByID(section_id).batchMultiEdits(items).addLabel(label).saveMultiEdits()
 
-for key in plan.get("delete_collections", []):
+delete_collections = {int(key) for key in plan.get("delete_collections", [])}
+for key in delete_collections:
     try:
         collection = plex.fetchItem(int(key))
     except NotFound:
@@ -127,7 +132,7 @@ for spec in plan.get("smart_collections", []):
         existing = section.collection(spec["title"])
     except NotFound:
         existing = None
-    if existing and existing.ratingKey in plan.get("delete_collections", []):
+    if existing and rating_key(existing) in delete_collections:
         existing = None
     if existing and not existing.smart:
         sys.exit(f"{spec['title']} is a manual collection; add it to delete_collections first")
