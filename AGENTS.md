@@ -9,13 +9,16 @@ Dependencies used in this project are installed by `mise` and defined in `mise.t
 
 Secrets for each docker context are defined in a `sops.env` file that's encrypted with Sops. Don't read these files.
 
-Make sure the checks passes after each change. Keep working until all checks pass.
+## Verification
 
-## Lint
+This is a **public repository**. Before committing, run `task check` and confirm no secrets or private details (domains, emails, tokens, hardware serials) appear in tracked files or comments:
 
 ```sh
-task check   # runs lint checks
+task check     # sops encryption, docker compose config, shellcheck, prettier, ansible-lint
+task security  # scan full git history with betterleaks
 ```
+
+When explicitly asked to push, run `task security` first and verify CI passes afterward with `gh run watch`.
 
 ## Deploying Docker Services
 
