@@ -13,6 +13,7 @@ services:
     image: ghcr.io/brettinternet/slackbot:latest
     container_name: slackbot
     cap_drop: [ALL]
+    cap_add: [DAC_OVERRIDE]
     security_opt: [no-new-privileges:true]
     mem_limit: 512m
     pids_limit: 128
