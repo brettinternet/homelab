@@ -68,12 +68,15 @@ tasks:
   up:
     dir: "../docker/{{.PROJECT}}"
     vars: *dynamic-vars
-    desc: Deploy compose files to hosts
+    desc: "Deploy compose files to hosts (args after -- pass to docker compose up, e.g. -- --force-recreate traefik)"
     aliases: [start, deploy]
     cmds:
       - echo "Deploying '$COMPOSE_PROJECT' profiles '$COMPOSE_PROFILES' to '$DOCKER_HOST'"
       # One decrypt (one Touch ID) for config sync, secret sync, and compose up
-      - "CONFIG_HASH={{.CONFIG_HASH | shellQuote}} {{.SOPS_COMMAND}} '{{.SYNC_CONFIG_COMMAND}} && {{.SYNC_SECRETS_COMMAND}} && {{.COMPOSE_COMMAND}} up -d --remove-orphans'"
+      - >-
+        CONFIG_HASH={{.CONFIG_HASH | shellQuote}}
+        TASK_CLI_ARGS={{.CLI_ARGS | shellQuote}}
+        {{.SOPS_COMMAND}} '{{.SYNC_CONFIG_COMMAND}} && {{.SYNC_SECRETS_COMMAND}} && eval "{{.COMPOSE_COMMAND}} up -d --remove-orphans $TASK_CLI_ARGS"'
     requires:
       vars: [SECRETS_FILE, HOSTNAME]
     preconditions: *preconditions

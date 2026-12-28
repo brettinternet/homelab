@@ -29,10 +29,11 @@ task docker:<stack> run=compose -- up -d <service>
 task docker:<stack> run=compose -- up -d --pull always --force-recreate <service>
 ```
 
-If files under `docker/<stack>/config/` changed, run the full stack deploy instead—`run=compose` does not sync `config/` or set `CONFIG_HASH`:
+If files under `docker/<stack>/config/` or file-backed secrets changed, run `run=up` instead—`run=compose` does not sync `config/`, sync secrets, or set `CONFIG_HASH`. Extra flags/services after `--` are passed to `docker compose up`:
 
 ```sh
 task docker:<stack> run=up
+task docker:<stack> run=up -- --force-recreate <service>
 ```
 
 Validate or inspect a service:
