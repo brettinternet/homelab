@@ -9,7 +9,7 @@ x-options: &options
 services:
   mealie:
     <<: *options
-    image: ghcr.io/mealie-recipes/mealie:v3.32.0
+    image: ghcr.io/mealie-recipes/mealie:v3.33.0@sha256:43e341f29ce3929e90ba3492e6f72046793bb18833d81138b0b0149903882392
     container_name: mealie
     cap_drop: [ALL]
     cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE]
