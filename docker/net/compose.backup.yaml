@@ -10,7 +10,7 @@ x-options: &options
 x-remote-environment: &remote-environment
   <<: *environment
   RESTIC_REPOSITORY: "${BACKUP_S3_RESTIC_REPOSITORY}"
-  RESTIC_PASSWORD: "${REMOTE_RESTIC_PASSWORD}"
+  RESTIC_PASSWORD_FILE: /run/secrets/remote_restic_password
   AWS_ACCESS_KEY_ID: "${BACKUP_AWS_ACCESS_KEY_ID}"
   AWS_SECRET_ACCESS_KEY: "${BACKUP_AWS_SECRET_ACCESS_KEY}"
 
@@ -45,6 +45,8 @@ services:
     <<: *options
     image: mazzolino/restic:1.8.2
     container_name: restic-remote-backup
+    secrets:
+      - remote_restic_password
     environment:
       <<: *remote-environment
       # RUN_ON_STARTUP: "true"
@@ -89,6 +91,8 @@ services:
     profiles: [prune]
     image: mazzolino/restic:1.8.2
     container_name: restic-remote-prune
+    secrets:
+      - remote_restic_password
     depends_on: [restic-remote-backup]
     environment:
       <<: *remote-environment
@@ -106,6 +110,8 @@ services:
     <<: *options
     image: mazzolino/restic:1.8.2
     container_name: restic-remote-check
+    secrets:
+      - remote_restic_password
     depends_on: [restic-remote-backup]
     environment:
       <<: *remote-environment
@@ -125,6 +131,8 @@ services:
     profiles: [restore]
     image: mazzolino/restic:1.8.2
     container_name: restic-remote-restore
+    secrets:
+      - remote_restic_password
     environment: *remote-environment
     # The image has no restore mode; args are passed straight to restic.
     # Snapshot paths are /data/<name>, so target / lands them in the mounts below.

@@ -18,6 +18,24 @@ networks:
   # query socket-proxy (CONTAINERS=1 exposes container Config.Env secrets).
   socket-proxy: {}
 
+# File-backed secrets synced to ${CONFIG_DIR}-secrets (mode 0700 dir, outside restic scope)
+# during `task docker:net run=up` and mounted at /run/secrets/<name> (never in Config.Env).
+secrets:
+  cloudflare_api_token:
+    file: "${CONFIG_DIR}-secrets/CLOUDFLARE_API_TOKEN"
+  diun_ntfy_token:
+    file: "${CONFIG_DIR}-secrets/DIUN_NTFY_TOKEN"
+  remote_restic_password:
+    file: "${CONFIG_DIR}-secrets/REMOTE_RESTIC_PASSWORD"
+  beszel_key:
+    file: "${CONFIG_DIR}-secrets/BESZEL_KEY"
+  beszel_token:
+    file: "${CONFIG_DIR}-secrets/BESZEL_TOKEN"
+  healthchecks_secret_key:
+    file: "${CONFIG_DIR}-secrets/HEALTHCHECKS_SECRET_KEY"
+  healthchecks_superuser_password:
+    file: "${CONFIG_DIR}-secrets/HEALTHCHECKS_SUPERUSER_PASSWORD"
+
 services:
   # Filtered Docker API for socket consumers: read-only containers/images plus
   # restarts (autoheal). Denies create/exec/archive, so a consumer can't get host root.
@@ -65,9 +83,11 @@ services:
       DIUN_PROVIDERS_DOCKER_ENDPOINT: tcp://socket-proxy:2375
       DIUN_NOTIF_NTFY_ENDPOINT: "https://agent-inbox.${HOMELAB_PRIVATE_DOMAIN}/ntfy"
       DIUN_NOTIF_NTFY_TOPIC: diun
-      DIUN_NOTIF_NTFY_TOKEN: "${DIUN_NTFY_TOKEN}"
+      DIUN_NOTIF_NTFY_TOKENFILE: /run/secrets/diun_ntfy_token
       DIUN_NOTIF_NTFY_PRIORITY: "2"
       DIUN_NOTIF_NTFY_TAGS: package
+    secrets:
+      - diun_ntfy_token
     healthcheck:
       test: [CMD, diun, healthcheck]
       interval: 30s
@@ -93,10 +113,12 @@ services:
     pids_limit: 256
     environment:
       <<: *environment
-      CF_DNS_API_TOKEN: "${CLOUDFLARE_API_TOKEN:?err}"
+      CF_DNS_API_TOKEN_FILE: /run/secrets/cloudflare_api_token
       CLOUDFLARE_POLLING_INTERVAL: 10
       CLOUDFLARE_PROPAGATION_TIMEOUT: 300
       PRIVATE_DOMAIN: "${PRIVATE_DOMAIN}"
+    secrets:
+      - cloudflare_api_token
     extra_hosts:
       - host.docker.internal:host-gateway
     ports:

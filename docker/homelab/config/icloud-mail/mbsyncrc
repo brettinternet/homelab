@@ -7,7 +7,7 @@ Port 993
 TLSType IMAPS
 TLSVersions -1.2
 UserCmd "printenv ICLOUD_MAIL_USER"
-PassCmd "printenv ICLOUD_MAIL_PASSWORD"
+PassCmd "cat /run/secrets/icloud_mail_password"
 
 IMAPStore icloud-remote
 Account icloud

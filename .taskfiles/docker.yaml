@@ -54,6 +54,19 @@ tasks:
           HOSTNAME: harambe
           PROFILES: base,dns,utils,home,auth,projects,backup,media,games,monitoring
           # PROFILES: base,utils,home,auth,projects,media-lite,monitoring
+          SECRET_VARS:
+            - CLOUDFLARE_API_TOKEN
+            - DIUN_NTFY_TOKEN
+            - VAULTWARDEN_ADMIN_TOKEN
+            - VAULTWARDEN_BACKUP_ZIP_PASSWORD
+            - ICLOUD_MAIL_PASSWORD
+            - REMOTE_RESTIC_PASSWORD
+            - ATUIN_DB_PASSWORD
+            - MINIFLUX_DB_PASSWORD
+            - MINIFLUX_ADMIN_PASSWORD
+            - SPARKY_FITNESS_DB_PASSWORD
+            - BESZEL_KEY
+            - BESZEL_TOKEN
     requires: *docker-vars
     preconditions: *docker-preconditions
 
@@ -66,5 +79,13 @@ tasks:
           HOSTNAME: sienna
           PROFILES: base,utils,network,backup,monitoring
           CLEAN_CONFIG_DIRS: [autokuma/templates]
+          SECRET_VARS:
+            - CLOUDFLARE_API_TOKEN
+            - DIUN_NTFY_TOKEN
+            - REMOTE_RESTIC_PASSWORD
+            - BESZEL_KEY
+            - BESZEL_TOKEN
+            - HEALTHCHECKS_SECRET_KEY
+            - HEALTHCHECKS_SUPERUSER_PASSWORD
     requires: *docker-vars
     preconditions: *docker-preconditions

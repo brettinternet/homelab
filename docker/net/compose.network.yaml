@@ -109,8 +109,8 @@ services:
       PUID: "${PUID}"
       PGID: "${PGID}"
       SUPERUSER_EMAIL: "${HEALTHCHECKS_SUPERUSER_EMAIL}"
-      SUPERUSER_PASSWORD: "${HEALTHCHECKS_SUPERUSER_PASSWORD}"
-      SECRET_KEY: "${HEALTHCHECKS_SECRET_KEY}"
+      FILE__SUPERUSER_PASSWORD: /run/secrets/healthchecks_superuser_password # betterleaks:allow
+      FILE__SECRET_KEY: /run/secrets/healthchecks_secret_key
       DEBUG: "False"
       REGISTRATION_OPEN: "False"
       SITE_ROOT: "https://hc.${PRIVATE_DOMAIN}"
@@ -118,6 +118,9 @@ services:
       SITE_NAME: Healthchecks
       SITE_LOGO_URL: /static/img/logo.svg
       INTEGRATIONS_ALLOW_PRIVATE_IPS: "True"
+    secrets:
+      - healthchecks_secret_key
+      - healthchecks_superuser_password
     volumes:
       - "${CONFIG_DIR}/healthchecks:/config"
       - "${CONFIG_DIR}/healthchecks/logo.svg:/app/healthchecks/static-collected/img/logo.svg"

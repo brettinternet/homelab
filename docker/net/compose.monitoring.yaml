@@ -173,10 +173,13 @@ services:
       <<: *environment
       LISTEN: 45876
       HUB_URL: "https://beszel.${PRIVATE_DOMAIN}"
-      KEY: "${BESZEL_KEY}"
-      TOKEN: "${BESZEL_TOKEN}"
+      KEY_FILE: /run/secrets/beszel_key
+      TOKEN_FILE: /run/secrets/beszel_token
       SYSTEM_NAME: sienna
       DOCKER_HOST: unix:///run/beszel-docker/docker.sock
+    secrets:
+      - beszel_key
+      - beszel_token
     volumes:
       - "${CONFIG_DIR}/beszel-agent:/var/lib/beszel-agent"
       - beszel_docker_sock:/run/beszel-docker:ro

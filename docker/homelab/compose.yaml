@@ -40,6 +40,34 @@ networks:
     internal: true
   backup: {}
 
+# File-backed secrets synced to ${CONFIG_DIR}-secrets (mode 0700 dir, outside restic scope)
+# during `task docker:homelab run=up` and mounted at /run/secrets/<name> (never in Config.Env).
+secrets:
+  cloudflare_api_token:
+    file: "${CONFIG_DIR}-secrets/CLOUDFLARE_API_TOKEN"
+  diun_ntfy_token:
+    file: "${CONFIG_DIR}-secrets/DIUN_NTFY_TOKEN"
+  vaultwarden_admin_token:
+    file: "${CONFIG_DIR}-secrets/VAULTWARDEN_ADMIN_TOKEN"
+  vaultwarden_backup_zip_password:
+    file: "${CONFIG_DIR}-secrets/VAULTWARDEN_BACKUP_ZIP_PASSWORD"
+  icloud_mail_password:
+    file: "${CONFIG_DIR}-secrets/ICLOUD_MAIL_PASSWORD"
+  remote_restic_password:
+    file: "${CONFIG_DIR}-secrets/REMOTE_RESTIC_PASSWORD"
+  atuin_db_password:
+    file: "${CONFIG_DIR}-secrets/ATUIN_DB_PASSWORD"
+  miniflux_db_password:
+    file: "${CONFIG_DIR}-secrets/MINIFLUX_DB_PASSWORD"
+  miniflux_admin_password:
+    file: "${CONFIG_DIR}-secrets/MINIFLUX_ADMIN_PASSWORD"
+  sparky_fitness_db_password:
+    file: "${CONFIG_DIR}-secrets/SPARKY_FITNESS_DB_PASSWORD"
+  beszel_key:
+    file: "${CONFIG_DIR}-secrets/BESZEL_KEY"
+  beszel_token:
+    file: "${CONFIG_DIR}-secrets/BESZEL_TOKEN"
+
 services:
   # Filtered Docker API for socket consumers: read-only containers/images plus
   # restarts (autoheal). Denies create/exec/archive, so a consumer can't get host root.
@@ -107,9 +135,11 @@ services:
       DIUN_PROVIDERS_DOCKER_ENDPOINT: tcp://socket-proxy:2375
       DIUN_NOTIF_NTFY_ENDPOINT: http://agent:8766/ntfy
       DIUN_NOTIF_NTFY_TOPIC: diun
-      DIUN_NOTIF_NTFY_TOKEN: "${DIUN_NTFY_TOKEN}"
+      DIUN_NOTIF_NTFY_TOKENFILE: /run/secrets/diun_ntfy_token
       DIUN_NOTIF_NTFY_PRIORITY: "2"
       DIUN_NOTIF_NTFY_TAGS: package
+    secrets:
+      - diun_ntfy_token
     healthcheck:
       test: [CMD, diun, healthcheck]
       interval: 30s
@@ -174,11 +204,13 @@ services:
       driver: local
     environment:
       <<: *environment
-      CF_DNS_API_TOKEN: "${CLOUDFLARE_API_TOKEN:?err}"
+      CF_DNS_API_TOKEN_FILE: /run/secrets/cloudflare_api_token
       CLOUDFLARE_POLLING_INTERVAL: 10
       CLOUDFLARE_PROPAGATION_TIMEOUT: 300
       PRIVATE_DOMAIN: "${PRIVATE_DOMAIN}"
       PUBLIC_DOMAIN: "${PUBLIC_DOMAIN}"
+    secrets:
+      - cloudflare_api_token
     extra_hosts:
       - host.docker.internal:host-gateway
     ports:

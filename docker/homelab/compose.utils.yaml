@@ -74,8 +74,10 @@ services:
     environment:
       <<: *environment
       POSTGRES_USER: ${ATUIN_DB_USERNAME}
-      POSTGRES_PASSWORD: ${ATUIN_DB_PASSWORD}
+      POSTGRES_PASSWORD_FILE: /run/secrets/atuin_db_password
       POSTGRES_DB: atuin
+    secrets:
+      - atuin_db_password
     volumes:
       - "${CONFIG_DIR}/atuin-postgres18:/var/lib/postgresql"
     healthcheck:
@@ -124,8 +126,10 @@ services:
       CREATE_ADMIN: "1"
       RUN_MIGRATIONS: "1"
       ADMIN_USERNAME: "${MINIFLUX_ADMIN_USERNAME}"
-      ADMIN_PASSWORD: "${MINIFLUX_ADMIN_PASSWORD}"
+      ADMIN_PASSWORD_FILE: /run/secrets/miniflux_admin_password
       DATABASE_URL: postgres://miniflux:${MINIFLUX_DB_PASSWORD}@miniflux-postgres/miniflux?sslmode=disable
+    secrets:
+      - miniflux_admin_password
     # miniflux has no curl/wget; use its own binary (exec form)
     healthcheck:
       test: [CMD, /usr/bin/miniflux, -healthcheck, auto]
@@ -150,8 +154,10 @@ services:
     environment:
       <<: *environment
       POSTGRES_USER: miniflux
-      POSTGRES_PASSWORD: ${MINIFLUX_DB_PASSWORD}
+      POSTGRES_PASSWORD_FILE: /run/secrets/miniflux_db_password
       POSTGRES_DB: miniflux
+    secrets:
+      - miniflux_db_password
     volumes:
       - "${CONFIG_DIR}/miniflux-postgres18:/var/lib/postgresql"
     healthcheck:
@@ -170,7 +176,9 @@ services:
       <<: *environment
       POSTGRES_DB: sparkyfitness_db
       POSTGRES_USER: sparky
-      POSTGRES_PASSWORD: "${SPARKY_FITNESS_DB_PASSWORD:?err}"
+      POSTGRES_PASSWORD_FILE: /run/secrets/sparky_fitness_db_password
+    secrets:
+      - sparky_fitness_db_password
     volumes:
       - "${CONFIG_DIR}/sparkyfitness/postgresql:/var/lib/postgresql"
     healthcheck:
