@@ -1,0 +1,35 @@
+---
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+version: "3"
+
+tasks:
+  default:
+    silent: true
+    cmds:
+      - task -l
+
+  prune:
+    desc: Forget and prune remote restic repos for both homelab and net (off-host)
+    cmds:
+      - task: prune:homelab
+      - task: prune:net
+
+  prune:homelab:
+    desc: Forget and prune homelab remote restic repo (pass `-- --dry-run` to preview)
+    cmds:
+      - >-
+        sops exec-env "{{.DOCKER_DIR}}/homelab/sops.env"
+        '"{{.SCRIPTS_DIR}}/restic-prune.sh" homelab {{.CLI_ARGS}}'
+    preconditions: &prune-preconditions
+      - command -v sops
+      - command -v restic
+      - test -f "{{.DOCKER_DIR}}/homelab/sops.env"
+      - test -f "{{.DOCKER_DIR}}/net/sops.env"
+
+  prune:net:
+    desc: Forget and prune net remote restic repo (pass `-- --dry-run` to preview)
+    cmds:
+      - >-
+        sops exec-env "{{.DOCKER_DIR}}/net/sops.env"
+        '"{{.SCRIPTS_DIR}}/restic-prune.sh" net {{.CLI_ARGS}}'
+    preconditions: *prune-preconditions

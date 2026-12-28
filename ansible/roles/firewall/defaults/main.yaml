@@ -1,0 +1,9 @@
+---
+# CIDRs permitted to reach SSH on tcp/22.
+firewall__ssh_sources:
+  - 10.0.0.0/8
+  - 172.16.0.0/12
+  - 192.168.0.0/16
+
+# Extra nftables input chain rules per host (raw nft statements).
+firewall__input_rules: []

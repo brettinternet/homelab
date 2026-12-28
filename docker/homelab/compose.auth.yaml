@@ -1,7 +1,7 @@
 ---
 x-options: &options
   profiles: [auth]
-  networks: [default]
+  networks: [vaultwarden]
   environment: &environment
     TZ: "${TIMEZONE}"
   restart: unless-stopped
@@ -33,6 +33,7 @@ services:
     labels:
       autoheal: "true"
       traefik.enable: "true"
+      traefik.docker.network: homelab_vaultwarden
       traefik.http.routers.vaultwarden.rule: Host(`vault.${PRIVATE_DOMAIN}`)
       traefik.http.routers.vaultwarden.entrypoints: websecure
       traefik.http.routers.vaultwarden.service: vaultwarden
@@ -46,6 +47,7 @@ services:
 
   vaultwarden-backup:
     <<: *options
+    networks: [backup]
     image: ttionya/vaultwarden-backup:1.27.3
     container_name: vaultwarden-backup
     # The image's startup check greps `rclone config show`, which omits env-only remotes;
@@ -80,6 +82,7 @@ services:
   vaultwarden-restore:
     <<: *options
     profiles: [vaultwarden-restore]
+    networks: [backup]
     image: ttionya/vaultwarden-backup:1.27.3
     container_name: vaultwarden-restore
     environment:
@@ -122,6 +125,7 @@ services:
       - "${CONFIG_DIR}/vaultwarden-restore:/data"
     labels:
       traefik.enable: "true"
+      traefik.docker.network: homelab_vaultwarden
       traefik.http.routers.vaultwarden-restore.rule: Host(`vault-restore.${PRIVATE_DOMAIN}`)
       traefik.http.routers.vaultwarden-restore.entrypoints: websecure
       traefik.http.routers.vaultwarden-restore.middlewares: vaultwarden-admin-allowlist@docker

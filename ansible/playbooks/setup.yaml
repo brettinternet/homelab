@@ -11,6 +11,7 @@
     - os
     - user
     - ssh
+    - firewall
     - etckeeper
     - dotfiles
     - atuin

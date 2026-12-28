@@ -1,10 +1,13 @@
 ---
 x-options: &options
   profiles: [monitoring]
-  networks: [default]
+  networks: [infra]
   environment: &environment
     TZ: "${TIMEZONE}"
   restart: unless-stopped
+
+volumes:
+  beszel_docker_sock: {}
 
 services:
   scrutiny:
@@ -36,9 +39,31 @@ services:
       - /dev/disk/by-id/ata-HGST_HUH728060ALE600_2QG15S0R:/dev/sdl # disk10
     labels:
       traefik.enable: "true"
+      traefik.docker.network: homelab_infra
       traefik.http.routers.scrutiny.rule: Host(`scrutiny.${PRIVATE_DOMAIN}`)
       traefik.http.routers.scrutiny.entrypoints: websecure
       traefik.http.services.scrutiny.loadbalancer.server.port: 8080
+
+  # Private read-only Docker API Unix socket for beszel-agent so socket-proxy never
+  # publishes TCP 127.0.0.1:2375 to host-network containers or local users.
+  beszel-socket-proxy:
+    image: haproxy:3.4.10-alpine
+    container_name: beszel-socket-proxy
+    profiles: [monitoring]
+    restart: unless-stopped
+    network_mode: none
+    user: "0:0"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=8m,noexec,nosuid
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - "${CONFIG_DIR}/socket-proxy/beszel.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro"
+      - beszel_docker_sock:/run/beszel-docker
 
   # Beszel agent — reports this host's metrics to the hub on sienna.
   # KEY (hub public key) + TOKEN (universal token) come from the hub UI; see sops.env.
@@ -46,6 +71,7 @@ services:
     image: ghcr.io/henrygd/beszel/beszel-agent:0.21.2
     container_name: beszel-agent
     profiles: [monitoring]
+    depends_on: [beszel-socket-proxy]
     restart: unless-stopped
     network_mode: host # host NIC stats; agent dials the hub outbound
     environment:
@@ -55,9 +81,10 @@ services:
       KEY: "${BESZEL_KEY}"
       TOKEN: "${BESZEL_TOKEN}"
       SYSTEM_NAME: harambe
-      DOCKER_HOST: tcp://127.0.0.1:2375 # socket-proxy, published on loopback
+      DOCKER_HOST: unix:///run/beszel-docker/docker.sock
     volumes:
       - "${CONFIG_DIR}/beszel-agent:/var/lib/beszel-agent"
+      - beszel_docker_sock:/run/beszel-docker:ro
       # extra filesystems (usage shows in the hub); add more disk mountpoints as desired
       - /mnt/storage:/extra-filesystems/storage:ro
 
@@ -67,7 +94,7 @@ services:
     <<: *options
     image: willfarrell/autoheal:latest
     container_name: autoheal
-    networks: [default, socket-proxy]
+    networks: [socket-proxy]
     depends_on: [socket-proxy]
     restart: always
     environment:

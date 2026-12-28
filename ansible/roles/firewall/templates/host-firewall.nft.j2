@@ -1,0 +1,27 @@
+#!/usr/sbin/nft -f
+# {{ ansible_managed }}
+# Docker-safe host inbound firewall: manages only `inet host_firewall` input hook
+# without flushing Docker's ip/ip6 filter & nat tables or hooking forward.
+
+table inet host_firewall
+delete table inet host_firewall
+
+table inet host_firewall {
+  chain input {
+    type filter hook input priority filter; policy drop;
+
+    iifname "lo" accept
+    ct state established,related accept
+    ct state invalid drop
+
+    ip protocol icmp accept
+    ip6 nexthdr icmpv6 accept
+
+{% if firewall__ssh_sources | length > 0 %}
+    ip saddr { {{ firewall__ssh_sources | join(', ') }} } tcp dport 22 accept comment "ssh"
+{% endif %}
+{% for rule in firewall__input_rules %}
+    {{ rule }}
+{% endfor %}
+  }
+}

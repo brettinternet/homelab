@@ -40,5 +40,14 @@ snapraid__daemon_healthcheck_url: "{{ healthchecks__ping_url }}/{{ healthchecks_
 # Homepage on the net stack (sienna); switch to gresham's IP after the migration.
 snapraid__daemon_net_acl: +10.1.0.5
 
+# Inbound host firewall allowlist (Docker-published ports traverse forward, not input).
+firewall__input_rules:
+  - 'iifname { "docker0", "br-*" } tcp dport 8123 accept comment "traefik to homeassistant"'
+  - 'ip saddr 10.0.0.0/8 tcp dport 8123 accept comment "homeassistant lan"'
+  - 'ip saddr 10.0.0.0/8 udp dport 5353 accept comment "homeassistant mdns"'
+  - 'ip saddr 10.0.0.0/8 tcp dport 45876 accept comment "beszel-agent"'
+  - 'ip saddr 10.1.0.5 tcp dport 7627 accept comment "snapraidd from sienna"'
+  - 'ip saddr 10.1.0.5 tcp dport 9090 accept comment "cockpit via sienna traefik"'
+
 # nfs__exports:
 #   - /mnt/storage/media *(rw,sync,fsid=10,no_subtree_check,all_squash,anonuid=1000,anongid=1000)

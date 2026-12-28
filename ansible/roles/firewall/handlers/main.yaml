@@ -1,0 +1,9 @@
+---
+- name: Reload systemd for host-firewall
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Reload host-firewall
+  ansible.builtin.systemd:
+    name: host-firewall.service
+    state: reloaded

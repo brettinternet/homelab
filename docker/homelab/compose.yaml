@@ -27,6 +27,18 @@ networks:
     internal: true
   # Outbound internet bridge attached ONLY to pi-roam-egress (never to pi-roam-sandbox).
   pi-roam-sandbox-egress: {}
+  # Isolated networks to prevent lateral movement from internet-facing apps into
+  # crown-jewel services, unauthenticated internal endpoints, and databases.
+  vaultwarden: {}
+  frigate: {}
+  infra: {}
+  public-isolated: {}
+  services: {}
+  db-private:
+    internal: true
+  db-miniflux:
+    internal: true
+  backup: {}
 
 services:
   # Filtered Docker API for socket consumers: read-only containers/images plus
@@ -41,37 +53,36 @@ services:
       CONTAINERS: 1
       IMAGES: 1 # diun
       ALLOW_RESTARTS: 1 # autoheal
-    ports:
-      - 127.0.0.1:2375:2375 # beszel-agent runs on the host network
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     read_only: true
     tmpfs: [/run]
 
-  # Strictly read-only Docker API proxy for the personal agent (containers + logs only; no restarts/exec/writes).
+  # Strictly read-only Docker API proxy for the personal agent.
+  # Allowlists container list + logs/stats only; explicitly blocks /containers/{id}/json
+  # (inspect) so Config.Env secrets from other containers cannot be read.
   agent-socket-proxy:
     <<: *service
-    image: lscr.io/linuxserver/socket-proxy:3.4.9-r0-ls109
+    image: haproxy:3.4.10-alpine
     container_name: agent-socket-proxy
     networks: [agent-docker-ro]
-    environment:
-      <<: *environment
-      CONTAINERS: 1
-      ALLOW_LOGS: 1
-      POST: 0
-      ALLOW_RESTARTS: 0
-      EXEC: 0
-      SECRETS: 0
+    user: "0:0"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=8m,noexec,nosuid
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
-    read_only: true
-    tmpfs: [/run]
+      - "${CONFIG_DIR}/socket-proxy/agent.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro"
 
   diun:
     <<: *service
     image: ghcr.io/crazy-max/diun:4.34.0
     container_name: diun
-    networks: [default, socket-proxy]
+    networks: [services, socket-proxy]
     depends_on: [socket-proxy]
     command: serve
     environment:
@@ -126,7 +137,14 @@ services:
     <<: *service
     image: traefik:v3.8
     container_name: traefik
-    networks: [default, socket-proxy]
+    networks:
+      - default
+      - socket-proxy
+      - vaultwarden
+      - frigate
+      - infra
+      - public-isolated
+      - services
     depends_on: [socket-proxy]
     logging:
       driver: local
@@ -204,7 +222,7 @@ services:
     <<: *service
     image: ghcr.io/nfrastack/herald:3.0.0
     container_name: herald
-    networks: [default, socket-proxy]
+    networks: [backup, socket-proxy]
     depends_on: [socket-proxy]
     environment:
       <<: *environment

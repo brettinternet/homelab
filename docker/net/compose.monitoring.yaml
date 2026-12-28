@@ -9,6 +9,7 @@ x-options: &options
 volumes:
   # rendered AutoKuma monitor files, shared from the render init container
   autokuma-monitors:
+  beszel_docker_sock: {}
 
 services:
   uptime-kuma:
@@ -139,11 +140,33 @@ services:
       vesper.beszel.name: Beszel
       vesper.beszel.checks.health.url: http://beszel:8090/api/health
 
+  # Private read-only Docker API Unix socket for beszel-agent so socket-proxy never
+  # publishes TCP 127.0.0.1:2375 to host-network containers or local users.
+  beszel-socket-proxy:
+    image: haproxy:3.4.10-alpine
+    container_name: beszel-socket-proxy
+    profiles: [monitoring]
+    restart: unless-stopped
+    network_mode: none
+    user: "0:0"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=8m,noexec,nosuid
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - "${CONFIG_DIR}/socket-proxy/beszel.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro"
+      - beszel_docker_sock:/run/beszel-docker
+
   # Beszel agent for this host (sienna).
   beszel-agent:
     image: ghcr.io/henrygd/beszel/beszel-agent:0.21.2
     container_name: beszel-agent
     profiles: [monitoring]
+    depends_on: [beszel-socket-proxy]
     restart: unless-stopped
     network_mode: host # host NIC stats; agent dials the hub outbound
     environment:
@@ -153,9 +176,10 @@ services:
       KEY: "${BESZEL_KEY}"
       TOKEN: "${BESZEL_TOKEN}"
       SYSTEM_NAME: sienna
-      DOCKER_HOST: tcp://127.0.0.1:2375 # socket-proxy, published on loopback
+      DOCKER_HOST: unix:///run/beszel-docker/docker.sock
     volumes:
       - "${CONFIG_DIR}/beszel-agent:/var/lib/beszel-agent"
+      - beszel_docker_sock:/run/beszel-docker:ro
 
   # Restarts containers Docker marks `unhealthy`, opt-in via `autoheal=true` label.
   # Socket is local-only, so this must run on each host.
@@ -163,7 +187,7 @@ services:
     <<: *options
     image: willfarrell/autoheal:latest
     container_name: autoheal
-    networks: [default, socket-proxy]
+    networks: [socket-proxy]
     depends_on: [socket-proxy]
     restart: always
     environment:

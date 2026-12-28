@@ -15,15 +15,36 @@ x-remote-environment: &remote-environment
   AWS_SECRET_ACCESS_KEY: "${BACKUP_AWS_SECRET_ACCESS_KEY}"
 
 services:
-  restic-remote-backup:
-    <<: *options
-    image: mazzolino/restic:latest
-    container_name: restic-remote-backup
+  # Nightly consistent SQLite snapshots (network-isolated, no S3 creds) picked up by restic at 01:00.
+  sqlite-backup:
+    profiles: [backup]
+    image: keinos/sqlite3:3.53.4
+    container_name: sqlite-backup
+    restart: unless-stopped
+    network_mode: none
+    user: "0:0"
+    init: true
+    environment:
+      <<: *environment
     entrypoint:
       - /bin/sh
-      - -ec
-      - command -v sqlite3 >/dev/null || apk add --no-cache sqlite; exec /sbin/tini -- /entrypoint "$$@"
-      - sh
+      - -c
+      - |
+        dbs="uptime-kuma/kuma.db beszel/data.db beszel/auxiliary.db healthchecks/hc.sqlite"
+        sh /config/snapshot-sqlite.sh $$dbs || true
+        printf '50 0 * * * /bin/sh /config/snapshot-sqlite.sh %s\n' "$$dbs" > /etc/crontabs/root
+        exec crond -f -l 8
+    volumes:
+      - "${CONFIG_DIR}/restic:/config:ro"
+      - "${CONFIG_DIR}/beszel:/data/beszel"
+      - "${CONFIG_DIR}/healthchecks:/data/healthchecks"
+      - "${CONFIG_DIR}/sqlite-backups:/data/sqlite-backups"
+      - "${CONFIG_DIR}/uptime-kuma:/data/uptime-kuma"
+
+  restic-remote-backup:
+    <<: *options
+    image: mazzolino/restic:1.8.2
+    container_name: restic-remote-backup
     environment:
       <<: *remote-environment
       # RUN_ON_STARTUP: "true"
@@ -40,35 +61,33 @@ services:
         --exclude=/data/beszel/auxiliary.db*
         --exclude=/data/healthchecks/hc.sqlite*
         --verbose
-      RESTIC_FORGET_ARGS: >-
-        --retry-lock 30m
-        --group-by paths
-        --keep-last 10
-        --keep-daily 7
-        --keep-weekly 5
-        --keep-monthly 12
+      # Retention forget + prune runs off-host via Noon (`task backup:prune`) so
+      # the host backup key can be restricted to append-only.
       PRE_COMMANDS: |-
         curl -fsS -m 10 --retry 5 -o /dev/null "https://hc.${PRIVATE_DOMAIN}/ping/${HEALTHCHECKS_RESTIC_REMOTE_BACKUP_UUID}/start"
-        sh /config/snapshot-sqlite.sh uptime-kuma/kuma.db beszel/data.db beszel/auxiliary.db healthchecks/hc.sqlite
+        for rel in uptime-kuma/kuma.db beszel/data.db beszel/auxiliary.db healthchecks/hc.sqlite; do
+          [ ! -f "/data/$$rel" ] || { test -s "/data/sqlite-backups/$$rel" && find "/data/sqlite-backups/$$rel" -mmin -1500 | grep -q .; }
+        done
       POST_COMMANDS_FAILURE: |-
         curl -fsS -m 10 --retry 5 -o /dev/null "https://hc.${PRIVATE_DOMAIN}/ping/${HEALTHCHECKS_RESTIC_REMOTE_BACKUP_UUID}/fail"
       POST_COMMANDS_SUCCESS: |-
         curl -fsS -m 10 --retry 5 -o /dev/null "https://hc.${PRIVATE_DOMAIN}/ping/${HEALTHCHECKS_RESTIC_REMOTE_BACKUP_UUID}"
-    volumes: &backup-volumes
-      - "${CONFIG_DIR}/restic:/config:ro"
-      - "${CONFIG_DIR}/adguard:/data/adguard"
-      - "${CONFIG_DIR}/autokuma/data:/data/autokuma"
-      - "${CONFIG_DIR}/beszel:/data/beszel"
-      - "${CONFIG_DIR}/healthchecks:/data/healthchecks"
-      - "${CONFIG_DIR}/homepage:/data/homepage"
-      - "${CONFIG_DIR}/smokeping:/data/smokeping"
-      - "${CONFIG_DIR}/sqlite-backups:/data/sqlite-backups"
-      - "${CONFIG_DIR}/traefik/conf:/data/traefik-conf"
-      - "${CONFIG_DIR}/uptime-kuma:/data/uptime-kuma"
+    volumes:
+      - "${CONFIG_DIR}/adguard:/data/adguard:ro"
+      - "${CONFIG_DIR}/autokuma/data:/data/autokuma:ro"
+      - "${CONFIG_DIR}/beszel:/data/beszel:ro"
+      - "${CONFIG_DIR}/healthchecks:/data/healthchecks:ro"
+      - "${CONFIG_DIR}/homepage:/data/homepage:ro"
+      - "${CONFIG_DIR}/smokeping:/data/smokeping:ro"
+      - "${CONFIG_DIR}/sqlite-backups:/data/sqlite-backups:ro"
+      - "${CONFIG_DIR}/traefik/conf:/data/traefik-conf:ro"
+      - "${CONFIG_DIR}/uptime-kuma:/data/uptime-kuma:ro"
 
+  # Disabled from default `backup` profile; pruning runs off-host via Noon (`task backup:prune`).
   restic-remote-prune:
     <<: *options
-    image: mazzolino/restic:latest
+    profiles: [prune]
+    image: mazzolino/restic:1.8.2
     container_name: restic-remote-prune
     depends_on: [restic-remote-backup]
     environment:
@@ -85,7 +104,7 @@ services:
 
   restic-remote-check:
     <<: *options
-    image: mazzolino/restic:latest
+    image: mazzolino/restic:1.8.2
     container_name: restic-remote-check
     depends_on: [restic-remote-backup]
     environment:
@@ -104,11 +123,20 @@ services:
   restic-remote-restore:
     <<: *options
     profiles: [restore]
-    image: mazzolino/restic:latest
+    image: mazzolino/restic:1.8.2
     container_name: restic-remote-restore
     environment: *remote-environment
     # The image has no restore mode; args are passed straight to restic.
     # Snapshot paths are /data/<name>, so target / lands them in the mounts below.
     command: [restore, latest, --target, /]
-    volumes: *backup-volumes
+    volumes:
+      - "${CONFIG_DIR}/adguard:/data/adguard"
+      - "${CONFIG_DIR}/autokuma/data:/data/autokuma"
+      - "${CONFIG_DIR}/beszel:/data/beszel"
+      - "${CONFIG_DIR}/healthchecks:/data/healthchecks"
+      - "${CONFIG_DIR}/homepage:/data/homepage"
+      - "${CONFIG_DIR}/smokeping:/data/smokeping"
+      - "${CONFIG_DIR}/sqlite-backups:/data/sqlite-backups"
+      - "${CONFIG_DIR}/traefik/conf:/data/traefik-conf"
+      - "${CONFIG_DIR}/uptime-kuma:/data/uptime-kuma"
     restart: "no"

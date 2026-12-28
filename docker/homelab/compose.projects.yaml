@@ -1,7 +1,7 @@
 ---
 x-options: &options
   profiles: [projects]
-  networks: [default]
+  networks: [services]
   environment: &environment
     TZ: "${TIMEZONE}"
   restart: unless-stopped
@@ -9,6 +9,7 @@ x-options: &options
 services:
   slackbot:
     <<: *options
+    networks: [public-isolated]
     image: ghcr.io/brettinternet/slackbot:latest
     container_name: slackbot
     environment:
@@ -29,6 +30,7 @@ services:
     labels:
       nfrastack.herald.enable: "true"
       traefik.enable: "true"
+      traefik.docker.network: homelab_public-isolated
       traefik.http.routers.slackbot.rule: Host(`bot.${PUBLIC_DOMAIN}`)
       traefik.http.routers.slackbot.entrypoints: websecure
       traefik.http.services.slackbot.loadbalancer.server.port: 4200
@@ -37,7 +39,7 @@ services:
     <<: *options
     image: ghcr.io/brettinternet/agent:latest
     container_name: agent
-    networks: [default, agent-docker-ro, agent-browser-internal]
+    networks: [services, agent-docker-ro, agent-browser-internal]
     ports:
       - "127.0.0.1:8766:8766"
     depends_on: [agent-socket-proxy, agent-playwright-browser]
@@ -100,6 +102,7 @@ services:
       # Explicit host so herald publishes only the public hostname and ignores agent-inbox on PRIVATE_DOMAIN
       nfrastack.herald.host: "agent.${PUBLIC_DOMAIN}"
       traefik.enable: "true"
+      traefik.docker.network: homelab_services
       traefik.http.routers.agent.rule: Host(`agent.${PUBLIC_DOMAIN}`)
       traefik.http.routers.agent.entrypoints: websecure
       traefik.http.routers.agent.service: agent
@@ -170,6 +173,7 @@ services:
       nfrastack.herald.enable: "true"
       nfrastack.herald.host: "family-agent.${PUBLIC_DOMAIN}"
       traefik.enable: "true"
+      traefik.docker.network: homelab_services
       traefik.http.routers.agent-family.rule: Host(`family-agent.${PUBLIC_DOMAIN}`)
       traefik.http.routers.agent-family.entrypoints: websecure
       traefik.http.routers.agent-family.service: agent-family
@@ -261,7 +265,7 @@ services:
     <<: *options
     image: ghcr.io/brettinternet/pi-roam:latest
     container_name: pi-roam
-    networks: [default, pi-roam-sandbox-internal]
+    networks: [public-isolated, pi-roam-sandbox-internal]
     command:
       - node
       - /etc/pi-roam/loopback-bridge.mjs
@@ -287,6 +291,7 @@ services:
     labels:
       nfrastack.herald.enable: "true"
       traefik.enable: "true"
+      traefik.docker.network: homelab_public-isolated
       traefik.http.routers.pi-roam.rule: Host(`pi.${PUBLIC_DOMAIN}`)
       traefik.http.routers.pi-roam.entrypoints: websecure
       traefik.http.services.pi-roam.loadbalancer.server.port: "8798"

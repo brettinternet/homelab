@@ -1,0 +1,16 @@
+# {{ ansible_managed }}
+
+[Unit]
+Description=Host inbound nftables firewall (Docker-safe)
+After=network-pre.target
+Before=network.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/nftables.d/host-firewall.nft
+ExecReload=/usr/sbin/nft -f /etc/nftables.d/host-firewall.nft
+ExecStop=/usr/sbin/nft delete table inet host_firewall
+
+[Install]
+WantedBy=multi-user.target

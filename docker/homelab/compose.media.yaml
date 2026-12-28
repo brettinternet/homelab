@@ -1,7 +1,7 @@
 ---
 x-options: &options
   profiles: [media]
-  networks: [default]
+  networks: [services]
   environment: &environment
     TZ: "${TIMEZONE}"
   restart: unless-stopped
@@ -46,7 +46,7 @@ services:
     <<: *options
     image: ghcr.io/blakeblackshear/frigate:0.18.3
     container_name: frigate
-    networks: [default]
+    networks: [frigate]
     cap_add: [CAP_PERFMON]
     environment:
       <<: *environment
@@ -78,6 +78,7 @@ services:
       start_period: 120s
     labels:
       traefik.enable: "true"
+      traefik.docker.network: homelab_frigate
       traefik.http.routers.frigate.rule: Host(`video.${PRIVATE_DOMAIN}`)
       # 8971 is Frigate's authenticated port (self-signed TLS); 5000 stays localhost-only for Home Assistant
       traefik.http.services.frigate.loadbalancer.server.port: 8971
@@ -133,6 +134,7 @@ services:
     labels:
       nfrastack.herald.enable: "true"
       traefik.enable: "true"
+      traefik.docker.network: homelab_services
       traefik.http.routers.plex.rule: Host(`plex.${PUBLIC_DOMAIN}`)
       traefik.http.routers.plex.entrypoints: websecure
       traefik.http.services.plex.loadbalancer.server.port: 32400
@@ -154,6 +156,7 @@ services:
     labels:
       nfrastack.herald.enable: "true"
       traefik.enable: "true"
+      traefik.docker.network: homelab_services
       traefik.http.routers.overseer.rule: Host(`request.${PUBLIC_DOMAIN}`)
       traefik.http.services.overseer.loadbalancer.server.port: 5055
       traefik.http.routers.overseer.entrypoints: websecure
@@ -177,6 +180,7 @@ services:
       start_period: 30s
     labels:
       traefik.enable: "true"
+      traefik.docker.network: homelab_services
       traefik.http.routers.tautulli.rule: Host(`tautulli.${PRIVATE_DOMAIN}`)
       traefik.http.services.tautulli.loadbalancer.server.port: 8181
       traefik.http.routers.tautulli.entrypoints: websecure
@@ -204,6 +208,7 @@ services:
       start_period: 30s
     labels:
       traefik.enable: "true"
+      traefik.docker.network: homelab_services
       traefik.http.routers.nzbget.rule: Host(`nzbget.${PRIVATE_DOMAIN}`)
       traefik.http.services.nzbget.loadbalancer.server.port: 6789
       traefik.http.routers.nzbget.entrypoints: websecure
@@ -227,6 +232,7 @@ services:
     labels:
       autoheal: "true"
       traefik.enable: "true"
+      traefik.docker.network: homelab_services
       traefik.http.routers.prowlarr.rule: Host(`prowlarr.${PRIVATE_DOMAIN}`)
       traefik.http.services.prowlarr.loadbalancer.server.port: 9696
       traefik.http.routers.prowlarr.entrypoints: websecure
@@ -251,6 +257,7 @@ services:
     labels:
       autoheal: "true"
       traefik.enable: "true"
+      traefik.docker.network: homelab_services
       traefik.http.routers.radarr.rule: Host(`radarr.${PRIVATE_DOMAIN}`)
       traefik.http.services.radarr.loadbalancer.server.port: 7878
       traefik.http.routers.radarr.entrypoints: websecure
@@ -275,6 +282,7 @@ services:
     labels:
       autoheal: "true"
       traefik.enable: "true"
+      traefik.docker.network: homelab_services
       traefik.http.routers.sonarr.rule: Host(`sonarr.${PRIVATE_DOMAIN}`)
       traefik.http.services.sonarr.loadbalancer.server.port: 8989
       traefik.http.routers.sonarr.entrypoints: websecure
@@ -293,6 +301,7 @@ services:
 
   calibre_web:
     <<: *options
+    networks: [public-isolated]
     image: ghcr.io/linuxserver/calibre-web:0.6.27-ls412
     container_name: calibre-web
     environment:
@@ -313,6 +322,7 @@ services:
       autoheal: "true"
       nfrastack.herald.enable: "true"
       traefik.enable: "true"
+      traefik.docker.network: homelab_public-isolated
       traefik.http.routers.calibre-web.rule: Host(`books.${PUBLIC_DOMAIN}`)
       traefik.http.services.calibre-web.loadbalancer.server.port: 8083
       traefik.http.routers.calibre-web.entrypoints: websecure

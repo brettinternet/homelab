@@ -31,8 +31,6 @@ services:
       CONTAINERS: 1
       IMAGES: 1 # diun
       ALLOW_RESTARTS: 1 # autoheal
-    ports:
-      - 127.0.0.1:2375:2375 # beszel-agent runs on the host network
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     read_only: true

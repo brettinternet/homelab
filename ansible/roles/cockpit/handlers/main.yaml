@@ -1,0 +1,6 @@
+---
+- name: Restart pmcd
+  ansible.builtin.systemd:
+    name: pmcd
+    daemon_reload: true
+    state: restarted

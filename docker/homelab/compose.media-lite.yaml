@@ -2,7 +2,7 @@
 ---
 x-options: &options
   profiles: [media-lite]
-  networks: [default]
+  networks: [frigate]
   environment: &environment
     TZ: "${TIMEZONE}"
   restart: unless-stopped
@@ -12,7 +12,7 @@ services:
     <<: *options
     image: ghcr.io/blakeblackshear/frigate:0.18.3
     container_name: frigate
-    networks: [default]
+    networks: [frigate]
     cap_add: [CAP_PERFMON]
     environment:
       <<: *environment
@@ -43,6 +43,7 @@ services:
       start_period: 120s
     labels:
       traefik.enable: "true"
+      traefik.docker.network: homelab_frigate
       traefik.http.routers.frigate.rule: Host(`video.${PRIVATE_DOMAIN}`)
       # 8971 is Frigate's authenticated port (self-signed TLS); 5000 stays localhost-only for Home Assistant
       traefik.http.services.frigate.loadbalancer.server.port: 8971

@@ -2,7 +2,7 @@
 ---
 x-options: &options
   profiles: [backup]
-  networks: [default]
+  networks: [backup]
   environment: &environment
     TZ: "${TIMEZONE}"
   restart: unless-stopped
@@ -78,6 +78,7 @@ services:
   # Nightly pg_dump for all PostgreSQL 18 instances (picked up by restic-remote-backup at 00:00).
   postgres-backup:
     <<: *options
+    networks: [db-private, db-miniflux]
     image: postgres:18.7-alpine
     container_name: postgres-backup
     init: true
@@ -98,15 +99,44 @@ services:
       - "${CONFIG_DIR}/postgres-backup:/config:ro"
       - "${CONFIG_DIR}/postgres-backups:/backups"
 
-  restic-remote-backup:
-    <<: *options
-    image: mazzolino/restic:latest
-    container_name: restic-remote-backup
+  # Nightly consistent SQLite snapshots (network-isolated, no S3 creds) picked up by restic at 00:00.
+  sqlite-backup:
+    profiles: [backup]
+    image: keinos/sqlite3:3.53.4
+    container_name: sqlite-backup
+    restart: unless-stopped
+    network_mode: none
+    user: "0:0"
+    init: true
+    environment:
+      <<: *environment
     entrypoint:
       - /bin/sh
-      - -ec
-      - command -v sqlite3 >/dev/null || apk add --no-cache sqlite; exec /sbin/tini -- /entrypoint "$$@"
-      - sh
+      - -c
+      - |
+        dbs="homeassistant/home-assistant_v2.db homeassistant/zigbee.db frigate/frigate.db linkding/db.sqlite3 mealie/mealie.db larapaper/database/database.sqlite seerr/db/db.sqlite3 tautulli/tautulli.db calibre-web/app.db slackbot/aichat_context.db agent/app.sqlite agent/session.sqlite agent-family/app.sqlite agent-family/session.sqlite"
+        sh /config/snapshot-sqlite.sh $$dbs || true
+        printf '55 23 * * * /bin/sh /config/snapshot-sqlite.sh %s\n' "$$dbs" > /etc/crontabs/root
+        exec crond -f -l 8
+    volumes:
+      - "${CONFIG_DIR}/restic:/config:ro"
+      - "${CONFIG_DIR}/agent:/data/agent"
+      - "${CONFIG_DIR}/agent-family:/data/agent-family"
+      - "${CONFIG_DIR}/calibre-web:/data/calibre-web"
+      - "${CONFIG_DIR}/frigate:/data/frigate"
+      - "${CONFIG_DIR}/homeassistant:/data/homeassistant"
+      - "${CONFIG_DIR}/larapaper:/data/larapaper"
+      - "${CONFIG_DIR}/linkding:/data/linkding"
+      - "${CONFIG_DIR}/mealie:/data/mealie"
+      - "${CONFIG_DIR}/seerr:/data/seerr"
+      - "${CONFIG_DIR}/slackbot:/data/slackbot"
+      - "${CONFIG_DIR}/sqlite-backups:/data/sqlite-backups"
+      - "${CONFIG_DIR}/tautulli:/data/tautulli"
+
+  restic-remote-backup:
+    <<: *options
+    image: mazzolino/restic:1.8.2
+    container_name: restic-remote-backup
     environment:
       <<: *remote-environment
       # RUN_ON_STARTUP: "true"
@@ -139,23 +169,95 @@ services:
         --exclude=/data/agent-family/session.sqlite*
         --exclude=/data/agent-family/owner.sqlite*
         --verbose
-      RESTIC_FORGET_ARGS: >-
-        --retry-lock 30m
-        --group-by paths
-        --keep-last 10
-        --keep-daily 7
-        --keep-weekly 4
-        --keep-monthly 12
+      # Retention forget + prune runs off-host via Noon (`task backup:prune`) so
+      # the host backup key can be restricted to append-only.
       PRE_COMMANDS: |-
         curl -fsS -m 10 --retry 5 -o /dev/null "https://hc.${NET_DOMAIN}/ping/${HEALTHCHECKS_RESTIC_REMOTE_BACKUP_UUID}/start"
-        sh /config/snapshot-sqlite.sh homeassistant/home-assistant_v2.db homeassistant/zigbee.db frigate/frigate.db linkding/db.sqlite3 mealie/mealie.db larapaper/database/database.sqlite seerr/db/db.sqlite3 tautulli/tautulli.db calibre-web/app.db slackbot/aichat_context.db agent/app.sqlite agent/session.sqlite agent-family/app.sqlite agent-family/session.sqlite
+        for rel in homeassistant/home-assistant_v2.db homeassistant/zigbee.db frigate/frigate.db linkding/db.sqlite3 mealie/mealie.db larapaper/database/database.sqlite seerr/db/db.sqlite3 tautulli/tautulli.db calibre-web/app.db slackbot/aichat_context.db agent/app.sqlite agent/session.sqlite agent-family/app.sqlite agent-family/session.sqlite; do
+          [ ! -f "/data/$$rel" ] || { test -s "/data/sqlite-backups/$$rel" && find "/data/sqlite-backups/$$rel" -mmin -1500 | grep -q .; }
+        done
         for db in atuin miniflux sparkyfitness_db; do test -s "/data/postgres-backups/$$db.sql" && find "/data/postgres-backups/$$db.sql" -mmin -1500 | grep -q .; done
       POST_COMMANDS_FAILURE: |-
         curl -fsS -m 10 --retry 5 -o /dev/null "https://hc.${NET_DOMAIN}/ping/${HEALTHCHECKS_RESTIC_REMOTE_BACKUP_UUID}/fail"
       POST_COMMANDS_SUCCESS: |-
         curl -fsS -m 10 --retry 5 -o /dev/null "https://hc.${NET_DOMAIN}/ping/${HEALTHCHECKS_RESTIC_REMOTE_BACKUP_UUID}"
-    volumes: &backup-volumes
-      - "${CONFIG_DIR}/restic:/config:ro"
+    volumes:
+      - "${CONFIG_DIR}/agent:/data/agent:ro"
+      - "${CONFIG_DIR}/agent-config:/data/agent-config:ro"
+      - "${CONFIG_DIR}/agent-family:/data/agent-family:ro"
+      - "${CONFIG_DIR}/agent-family-config:/data/agent-family-config:ro"
+      - "${CONFIG_DIR}/calibre-web:/data/calibre-web:ro"
+      - "${CONFIG_DIR}/esphome:/data/esphome:ro"
+      - "${CONFIG_DIR}/frigate:/data/frigate:ro"
+      - "${CONFIG_DIR}/games:/data/games:ro"
+      - "${CONFIG_DIR}/gickup:/data/gickup:ro"
+      - "${CONFIG_DIR}/gickup-priv:/data/gickup-priv:ro"
+      - "${CONFIG_DIR}/homeassistant:/data/homeassistant:ro"
+      - "${CONFIG_DIR}/icloud-mail:/data/icloud-mail:ro"
+      - "${CONFIG_DIR}/larapaper:/data/larapaper:ro"
+      - "${CONFIG_DIR}/linkding:/data/linkding:ro"
+      - "${CONFIG_DIR}/mealie:/data/mealie:ro"
+      - "${CONFIG_DIR}/mosquitto:/data/mosquitto:ro"
+      - "${CONFIG_DIR}/nzbget:/data/nzbget:ro"
+      - "${CONFIG_DIR}/postgres-backups:/data/postgres-backups:ro"
+      - "${CONFIG_DIR}/prowlarr/Backups/scheduled:/data/prowlarr-backups:ro"
+      - "${CONFIG_DIR}/radarr/Backups/scheduled:/data/radarr-backups:ro"
+      - "${CONFIG_DIR}/recyclarr:/data/recyclarr:ro"
+      - "${CONFIG_DIR}/seerr:/data/seerr:ro"
+      - "${CONFIG_DIR}/slackbot:/data/slackbot:ro"
+      - "${CONFIG_DIR}/sonarr/Backups/scheduled:/data/sonarr-backups:ro"
+      - "${CONFIG_DIR}/sparkyfitness/uploads:/data/sparkyfitness-uploads:ro"
+      - "${CONFIG_DIR}/sqlite-backups:/data/sqlite-backups:ro"
+      - "${CONFIG_DIR}/tautulli:/data/tautulli:ro"
+      - "${CONFIG_DIR}/traefik/conf:/data/traefik-conf:ro"
+
+  # Disabled from default `backup` profile; pruning runs off-host via Noon (`task backup:prune`).
+  restic-remote-prune:
+    <<: *options
+    profiles: [prune]
+    image: mazzolino/restic:1.8.2
+    container_name: restic-remote-prune
+    depends_on: [restic-remote-backup]
+    environment:
+      <<: *remote-environment
+      PRUNE_CRON: "0 30 0 * * *"
+      RESTIC_PRUNE_ARGS: >-
+        --retry-lock 30m
+      PRE_COMMANDS: |-
+        curl -fsS -m 10 --retry 5 -o /dev/null "https://hc.${NET_DOMAIN}/ping/${HEALTHCHECKS_RESTIC_REMOTE_PRUNE_UUID}/start"
+      POST_COMMANDS_FAILURE: |-
+        curl -fsS -m 10 --retry 5 -o /dev/null "https://hc.${NET_DOMAIN}/ping/${HEALTHCHECKS_RESTIC_REMOTE_PRUNE_UUID}/fail"
+      POST_COMMANDS_SUCCESS: |-
+        curl -fsS -m 10 --retry 5 -o /dev/null "https://hc.${NET_DOMAIN}/ping/${HEALTHCHECKS_RESTIC_REMOTE_PRUNE_UUID}"
+
+  restic-remote-check:
+    <<: *options
+    image: mazzolino/restic:1.8.2
+    container_name: restic-remote-check
+    depends_on: [restic-remote-backup]
+    environment:
+      <<: *remote-environment
+      CHECK_CRON: "0 45 0 * * *"
+      RESTIC_CHECK_ARGS: >-
+        --retry-lock 30m
+        --read-data-subset=2%
+      PRE_COMMANDS: |-
+        curl -fsS -m 10 --retry 5 -o /dev/null "https://hc.${NET_DOMAIN}/ping/${HEALTHCHECKS_RESTIC_REMOTE_CHECK_UUID}/start"
+      POST_COMMANDS_FAILURE: |-
+        curl -fsS -m 10 --retry 5 -o /dev/null "https://hc.${NET_DOMAIN}/ping/${HEALTHCHECKS_RESTIC_REMOTE_CHECK_UUID}/fail"
+      POST_COMMANDS_SUCCESS: |-
+        curl -fsS -m 10 --retry 5 -o /dev/null "https://hc.${NET_DOMAIN}/ping/${HEALTHCHECKS_RESTIC_REMOTE_CHECK_UUID}"
+
+  restic-remote-restore:
+    <<: *options
+    profiles: [restore]
+    image: mazzolino/restic:1.8.2
+    container_name: restic-remote-restore
+    environment: *remote-environment
+    # The image has no restore mode; args are passed straight to restic.
+    # Snapshot paths are /data/<name>, so target / lands them in the mounts below.
+    command: [restore, latest, --target, /]
+    volumes:
       - "${CONFIG_DIR}/agent:/data/agent"
       - "${CONFIG_DIR}/agent-config:/data/agent-config"
       - "${CONFIG_DIR}/agent-family:/data/agent-family"
@@ -184,52 +286,6 @@ services:
       - "${CONFIG_DIR}/sqlite-backups:/data/sqlite-backups"
       - "${CONFIG_DIR}/tautulli:/data/tautulli"
       - "${CONFIG_DIR}/traefik/conf:/data/traefik-conf"
-
-  restic-remote-prune:
-    <<: *options
-    image: mazzolino/restic:latest
-    container_name: restic-remote-prune
-    depends_on: [restic-remote-backup]
-    environment:
-      <<: *remote-environment
-      PRUNE_CRON: "0 30 0 * * *"
-      RESTIC_PRUNE_ARGS: >-
-        --retry-lock 30m
-      PRE_COMMANDS: |-
-        curl -fsS -m 10 --retry 5 -o /dev/null "https://hc.${NET_DOMAIN}/ping/${HEALTHCHECKS_RESTIC_REMOTE_PRUNE_UUID}/start"
-      POST_COMMANDS_FAILURE: |-
-        curl -fsS -m 10 --retry 5 -o /dev/null "https://hc.${NET_DOMAIN}/ping/${HEALTHCHECKS_RESTIC_REMOTE_PRUNE_UUID}/fail"
-      POST_COMMANDS_SUCCESS: |-
-        curl -fsS -m 10 --retry 5 -o /dev/null "https://hc.${NET_DOMAIN}/ping/${HEALTHCHECKS_RESTIC_REMOTE_PRUNE_UUID}"
-
-  restic-remote-check:
-    <<: *options
-    image: mazzolino/restic:latest
-    container_name: restic-remote-check
-    depends_on: [restic-remote-backup]
-    environment:
-      <<: *remote-environment
-      CHECK_CRON: "0 45 0 * * *"
-      RESTIC_CHECK_ARGS: >-
-        --retry-lock 30m
-        --read-data-subset=2%
-      PRE_COMMANDS: |-
-        curl -fsS -m 10 --retry 5 -o /dev/null "https://hc.${NET_DOMAIN}/ping/${HEALTHCHECKS_RESTIC_REMOTE_CHECK_UUID}/start"
-      POST_COMMANDS_FAILURE: |-
-        curl -fsS -m 10 --retry 5 -o /dev/null "https://hc.${NET_DOMAIN}/ping/${HEALTHCHECKS_RESTIC_REMOTE_CHECK_UUID}/fail"
-      POST_COMMANDS_SUCCESS: |-
-        curl -fsS -m 10 --retry 5 -o /dev/null "https://hc.${NET_DOMAIN}/ping/${HEALTHCHECKS_RESTIC_REMOTE_CHECK_UUID}"
-
-  restic-remote-restore:
-    <<: *options
-    profiles: [restore]
-    image: mazzolino/restic:latest
-    container_name: restic-remote-restore
-    environment: *remote-environment
-    # The image has no restore mode; args are passed straight to restic.
-    # Snapshot paths are /data/<name>, so target / lands them in the mounts below.
-    command: [restore, latest, --target, /]
-    volumes: *backup-volumes
     restart: "no"
 
   # restic-local-backup:

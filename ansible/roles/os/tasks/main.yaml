@@ -60,12 +60,14 @@
     name: "{{ 'amd-ucode' if 'AuthenticAMD' in ansible_facts['processor'] else 'intel-ucode' }}"
     state: present
 
+# Unattended AUR upgrades are disabled by default because aur_builder has sudo pacman.
+# Review PKGBUILD diffs first, then run with `-e aur__upgrade=true` when upgrading AUR.
 - name: Install AUR packages
   ansible.builtin.include_role:
     name: aur
   vars:
     aur__packages: "{{ os__aur_packages }}"
-    aur__upgrade: true
+    aur__upgrade: "{{ aur__upgrade | default(false) }}"
 
 # NEEDRESTART-KSTA: 1 = running the installed kernel, 2+ = a newer kernel is installed.
 - name: Check running kernel

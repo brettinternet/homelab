@@ -11,12 +11,13 @@ services:
     image: ghcr.io/home-assistant/home-assistant:2026.12.0
     container_name: homeassistant
     network_mode: host
+    security_opt:
+      - no-new-privileges:true
     cap_add:
       - NET_ADMIN
       - NET_RAW
     volumes:
       - "${CONFIG_DIR}/homeassistant:/config"
-      - /var/run/dbus:/var/run/dbus:ro
     # https://github.com/walthowd/husbzb-firmware
     devices:
       - /dev/serial/by-id/${DEVICE_ID_ZWAVE}:/dev/ttyUSB0
@@ -39,14 +40,15 @@ services:
     <<: *options
     image: ghcr.io/esphome/esphome:2026.11.2
     container_name: esphome
+    networks: [infra]
     environment:
       <<: *environment
       ESPHOME_DASHBOARD_USE_PING: "true"
     volumes:
       - "${CONFIG_DIR}/esphome:/config"
-    network_mode: host
     labels:
       traefik.enable: "true"
+      traefik.docker.network: homelab_infra
       traefik.http.routers.esphome.rule: Host(`esphome.${PRIVATE_DOMAIN}`)
       traefik.http.routers.esphome.entrypoints: websecure
       traefik.http.routers.esphome.middlewares: basicAuth
@@ -55,7 +57,7 @@ services:
   mosquitto:
     <<: *options
     container_name: mosquitto
-    networks: [default]
+    networks: [frigate]
     image: eclipse-mosquitto:latest
     ports:
       - 1883:1883
@@ -92,6 +94,7 @@ services:
     <<: *options
     image: ghcr.io/usetrmnl/larapaper:0.51.0
     container_name: larapaper
+    networks: [default]
     environment:
       <<: *environment
       APP_KEY: "${LARAPAPER_APP_KEY:?err}"

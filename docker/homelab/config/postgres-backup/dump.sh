@@ -1,9 +1,11 @@
 #!/bin/sh
 # Dump PostgreSQL databases atomically for restic to pick up.
 set -eu
+umask 077
 
 out_dir="/backups"
 mkdir -p "$out_dir"
+chmod 700 "$out_dir"
 
 dump_db() {
   host="$1"

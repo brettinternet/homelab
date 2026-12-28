@@ -1,0 +1,41 @@
+---
+- name: Install nftables
+  community.general.pacman:
+    name: nftables
+    state: present
+
+- name: Ensure nftables drop-in directory exists
+  ansible.builtin.file:
+    path: /etc/nftables.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Render host firewall ruleset
+  ansible.builtin.template:
+    src: host-firewall.nft.j2
+    dest: /etc/nftables.d/host-firewall.nft
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/nft -c -f %s
+  notify: Reload host-firewall
+
+# Dedicated unit instead of stock nftables.service whose ExecStop runs `nft flush ruleset`,
+# which would wipe Docker's iptables-nft chains.
+- name: Install host-firewall systemd unit
+  ansible.builtin.template:
+    src: host-firewall.service.j2
+    dest: /etc/systemd/system/host-firewall.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd for host-firewall
+
+- name: Enable and start host-firewall
+  ansible.builtin.systemd:
+    name: host-firewall.service
+    daemon_reload: true
+    enabled: true
+    state: started

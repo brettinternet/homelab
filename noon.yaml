@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/brettinternet/noon/main/noon.schema.json
+version: 1
+timezone: Local
+
+jobs:
+  restic-prune:
+    description: Forget and prune remote restic backups for homelab and net off-host (pings Healthchecks).
+    schedule: every monday at 9am
+    os: [darwin]
+    timeout: 30m
+    overlap: skip
+    run:
+      - /bin/sh
+      - -ec
+      - PATH="$HOME/.zinit/plugins/mise/mise/bin:$HOME/.local/share/mise/shims:$PATH" exec mise exec -- task backup:prune

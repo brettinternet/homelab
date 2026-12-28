@@ -1,7 +1,7 @@
 ---
 x-options: &options
   profiles: [games]
-  networks: [default]
+  networks: [infra]
   environment: &environment
     TZ: "${TIMEZONE}"
   restart: unless-stopped
@@ -37,6 +37,7 @@ services:
       - 2464:2464/udp
     labels:
       traefik.enable: "true"
+      traefik.docker.network: homelab_infra
       traefik.http.routers.valheim5.rule: Host(`swaziheim.${PRIVATE_DOMAIN}`)
       traefik.http.services.valheim5.loadbalancer.server.port: 9001
       traefik.http.routers.valheim5.entrypoints: websecure

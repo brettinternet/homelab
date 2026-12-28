@@ -15,9 +15,30 @@
     path: /etc/motd.d/cockpit
     state: absent
 
+- name: Create pmcd systemd override directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/pmcd.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# Cockpit reads PCP metrics locally; bind pmcd to loopback only.
+- name: Restrict pmcd to localhost
+  ansible.builtin.copy:
+    content: |
+      [Service]
+      Environment=PMCD_LOCAL=1
+    dest: /etc/systemd/system/pmcd.service.d/local.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart pmcd
+
 - name: Enable cockpit metrics
   ansible.builtin.systemd:
     name: "{{ item }}"
+    daemon_reload: true
     enabled: true
     state: started
   loop: [pmcd, pmlogger]
