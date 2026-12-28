@@ -56,6 +56,8 @@ services:
       AGENT_PROVIDER: "${AGENT_PROVIDER:-}"
       OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
       OPENAI_API_KEY: "${OPENAI_API_KEY}"
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      XAI_API_KEY: "${XAI_API_KEY:-}"
       AGENT_VOICE_PROVIDER: openai
       AGENT_VOICE_ALLOW_CLOUD_FALLBACK: "true"
       AGENT_INBOX_TOKENS: "${AGENT_INBOX_TOKENS:-}"
@@ -131,6 +133,62 @@ services:
       traefik.http.routers.agent-inbox-webhooks.service: agent-inbox
       traefik.http.middlewares.agent-inbox-webhooks-allowlist.ipallowlist.sourcerange: "${VAULTWARDEN_ADMIN_ALLOWED_NETWORKS:?err},10.1.0.5/32"
       traefik.http.services.agent-inbox.loadbalancer.server.port: "8766"
+
+  agent-family:
+    <<: *options
+    image: ghcr.io/brettinternet/agent:latest
+    container_name: agent-family
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s
+    environment:
+      <<: *environment
+      AGENT_STATE_DIR: /app/.state
+      AGENT_SHUTDOWN_DRAIN_MS: "25000"
+      OPENROUTER_API_KEY: "${OPENROUTER_API_KEY_FAMILY:-}"
+      HOME_ASSISTANT_TOKEN: "${HOME_ASSISTANT_TOKEN:-}"
+      MEALIE_API_TOKEN: "${MEALIE_API_TOKEN:-}"
+      PLEX_TOKEN: "${PLEX_TOKEN:-}"
+      SEERR_API_KEY: "${SEERR_API_KEY:-}"
+      UNHARNESS_ENABLED: "true"
+      UNHARNESS_LIVE_VOICE_ENABLED: "false"
+      UNHARNESS_BIND: 0.0.0.0
+      UNHARNESS_PORT: "4174"
+      UNHARNESS_PUBLIC_URL: "https://family.${PUBLIC_DOMAIN}"
+      UNHARNESS_WEB_DIST_DIR: /srv/unharness-web
+    volumes:
+      - "${CONFIG_DIR}/agent-family:/app/.state"
+      - "${CONFIG_DIR}/agent-family-config/agent.local.yaml:/app/agent.local.yaml:ro"
+      - "${CONFIG_DIR}/agent-family-config/SOUL.local.md:/app/SOUL.local.md:ro"
+      - "${CONFIG_DIR}/agent-family-config/ssh:/home/bun/.ssh:ro"
+    labels:
+      nfrastack.herald.enable: "true"
+      nfrastack.herald.host: "family.${PUBLIC_DOMAIN}"
+      traefik.enable: "true"
+      traefik.http.routers.agent-family.rule: Host(`family.${PUBLIC_DOMAIN}`)
+      traefik.http.routers.agent-family.entrypoints: websecure
+      traefik.http.routers.agent-family.service: agent-family
+      traefik.http.routers.agent-family-healthz.rule: Host(`family.${PUBLIC_DOMAIN}`) && Path(`/healthz`)
+      traefik.http.routers.agent-family-healthz.entrypoints: websecure
+      traefik.http.routers.agent-family-healthz.priority: "100"
+      traefik.http.routers.agent-family-healthz.middlewares: agent-inbox-allowlist
+      traefik.http.routers.agent-family-healthz.service: agent-family
+      traefik.http.routers.agent-family-pair.rule: Host(`family.${PUBLIC_DOMAIN}`) && Path(`/usp/v1/pair`)
+      traefik.http.routers.agent-family-pair.entrypoints: websecure
+      traefik.http.routers.agent-family-pair.priority: "100"
+      traefik.http.routers.agent-family-pair.middlewares: agent-family-pair-ratelimit
+      traefik.http.routers.agent-family-pair.service: agent-family
+      traefik.http.middlewares.agent-family-pair-ratelimit.ratelimit.average: "5"
+      traefik.http.middlewares.agent-family-pair-ratelimit.ratelimit.burst: "10"
+      traefik.http.middlewares.agent-family-pair-ratelimit.ratelimit.period: 1m
+      traefik.http.middlewares.agent-family-pair-ratelimit.ratelimit.sourcecriterion.ipstrategy.excludedips: "${DOCKER_SUBNET}"
+      traefik.http.services.agent-family.loadbalancer.server.port: "4174"
+      traefik.http.services.agent-family.loadbalancer.responseforwarding.flushinterval: 100ms
 
   # Deny-private forward HTTP/HTTPS egress proxy for the Playwright MCP sidecar.
   agent-browser-egress-proxy:
