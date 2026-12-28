@@ -31,6 +31,35 @@
     group: root
     mode: "0644"
 
+- name: Create docker systemd override directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/docker.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: docker__requires_mounts_for | length > 0
+
+# Otherwise Docker can start at boot before storage pools mount and bind-mount empty directories.
+- name: Start docker after required filesystems mount
+  ansible.builtin.copy:
+    content: |
+      [Unit]
+      RequiresMountsFor={{ docker__requires_mounts_for | join(' ') }}
+    dest: /etc/systemd/system/docker.service.d/mounts.conf
+    owner: root
+    group: root
+    mode: "0644"
+  when: docker__requires_mounts_for | length > 0
+  notify: Reload systemd
+
+- name: Remove docker mount override when unused
+  ansible.builtin.file:
+    path: /etc/systemd/system/docker.service.d/mounts.conf
+    state: absent
+  when: docker__requires_mounts_for | length == 0
+  notify: Reload systemd
+
 - name: Enable docker
   ansible.builtin.systemd:
     name: docker

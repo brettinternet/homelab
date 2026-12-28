@@ -63,9 +63,8 @@ services:
       - 1883:1883
       - 9001:9001
     volumes:
-      - "${CONFIG_DIR}/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf"
+      - "${CONFIG_DIR}/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro"
       - "${CONFIG_DIR}/mosquitto/data:/mosquitto/data"
-      - "${CONFIG_DIR}/mosquitto/log:/mosquitto/log"
     # broker requires auth; a CONNACK (rc 0 = ok, rc 5 = "not authorised") proves
     # it's alive — only a real connection failure (broker down) returns non-0/5.
     healthcheck:
