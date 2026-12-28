@@ -1,0 +1,91 @@
+---
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      ansible: ${{ steps.changes.outputs.ansible }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - id: changes
+        name: Detect ansible changes
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            echo "ansible=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ -z "$BASE_SHA" || "$BASE_SHA" =~ ^0+$ ]] || ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            echo "ansible=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git diff --name-only "$BASE_SHA" HEAD -- ansible/ ansible.cfg requirements.txt .github/workflows/ci.yaml | grep -q .; then
+            echo "ansible=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ansible=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
+        with:
+          install_args: task betterleaks shellcheck node bun prettier
+
+      - name: Check SOPS encryption
+        run: task sops:check
+
+      - name: Scan git history for secrets
+        run: betterleaks git --redact --no-banner
+
+      - name: Validate Docker Compose configs
+        run: task docker:check
+
+      - name: Lint shell scripts
+        run: >-
+          find . -type f
+          \( -name '*.sh' -o -name '*.bash' -o -name '*.ksh' -o -name '*.bashrc'
+          -o -name '*.bash_profile' -o -name '*.bash_login' -o -name '*.bash_logout' \)
+          -not -path "./.venv/*"
+          -not -path "./.worktrees/*"
+          -print0 | xargs -0 shellcheck
+
+      - name: Check YAML formatting
+        run: prettier --check "**/*.{yaml,yml}"
+
+  ansible-lint:
+    name: ansible-lint
+    needs: check
+    if: needs.check.outputs.ansible == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
+        with:
+          install_args: python uv task
+      - run: uv pip install -r requirements.txt
+      - run: task ansible:lint

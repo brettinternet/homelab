@@ -24,7 +24,6 @@ includes:
     dir: ./ansible
     aliases: [a]
   backup: .taskfiles/backup.yaml
-  backup: .taskfiles/backup.yaml
   docker:
     taskfile: .taskfiles/docker.yaml
     dir: ./docker
@@ -54,12 +53,13 @@ tasks:
 
   security:
     desc: Scan Git history for leaked secrets
-    cmd: mise exec betterleaks -- betterleaks git --redact --verbose --no-banner
+    cmd: mise exec betterleaks -- betterleaks git --redact --no-banner
 
   check:
     desc: Run checks
     cmds:
       - task: sops:check
+      - task: docker:check
       - >-
         find . -type f
         \( -name '*.sh' -o -name '*.bash' -o -name '*.ksh' -o -name '*.bashrc'

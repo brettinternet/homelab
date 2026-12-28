@@ -30,6 +30,18 @@ tasks:
       vars:
         run: pull
 
+  check:
+    desc: Validate compose files for all stacks without decrypting secrets
+    cmds:
+      - |
+        for stack in homelab net; do
+          args=(-f "$stack/compose.yaml")
+          while IFS= read -r f; do
+            args+=(-f "$f")
+          done < <(find "$stack" -maxdepth 1 -type f -name 'compose.*.yaml' | sort)
+          docker compose "${args[@]}" --profile '*' config --no-interpolate --quiet
+        done
+
   all:
     desc: Run command on all services and hosts.
     cmds:

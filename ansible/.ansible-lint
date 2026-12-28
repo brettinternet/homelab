@@ -2,3 +2,5 @@
 profile: production
 exclude_paths:
   - inventory/host_vars/*.sops.yaml
+mock_modules:
+  - kewlfft.aur.aur
