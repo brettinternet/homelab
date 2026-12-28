@@ -1,6 +1,6 @@
 # Homelab
 
-[![Lint](https://github.com/brettinternet/homelab/actions/workflows/lint.yaml/badge.svg)](https://github.com/brettinternet/homelab/actions/workflows/lint.yaml)
+[![CI](https://github.com/brettinternet/homelab/actions/workflows/ci.yaml/badge.svg)](https://github.com/brettinternet/homelab/actions/workflows/ci.yaml)
 
 Provisioning and experiments in my homelab. See also [homeops](https://github.com/brettinternet/homeops).
 
