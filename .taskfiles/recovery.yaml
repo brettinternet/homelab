@@ -1,0 +1,47 @@
+---
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+version: "3"
+
+tasks:
+  default:
+    silent: true
+    cmds:
+      - task -l
+
+  vaultwarden-local:
+    desc: Restore the latest Vaultwarden backup from Cloudflare R2 and serve it locally on http://127.0.0.1:8080
+    cmds:
+      - >-
+        SOPS_AGE_KEY_FILE="{{default .AGE_FILE .AGE_KEY}}"
+        sops exec-env "{{.DOCKER_DIR}}/homelab/sops.env"
+        '"{{.SCRIPTS_DIR}}/recovery-vaultwarden-local.sh" --port "{{default "8080" .PORT}}"'
+    preconditions:
+      - command -v sops
+      - command -v docker
+      - test -f "{{.DOCKER_DIR}}/homelab/sops.env"
+      - sh: test -f "{{default .AGE_FILE .AGE_KEY}}"
+        msg: "Age key file not found at {{default .AGE_FILE .AGE_KEY}} (pass AGE_KEY=/path/to/offline-age-key.txt)"
+
+  vaultwarden-local-stop:
+    desc: Stop the local recovery Vaultwarden container and delete its temporary restored data volume
+    cmds:
+      - '"{{.SCRIPTS_DIR}}/recovery-vaultwarden-local.sh" --stop'
+    preconditions:
+      - command -v docker
+
+  export-personal:
+    desc: Export personal photo/document backups from harambe to DEST=<dir> (skips media server files; pass `-- --dry-run` to preview)
+    cmds:
+      - >-
+        SOPS_AGE_KEY_FILE="{{default .AGE_FILE .AGE_KEY}}"
+        sops exec-env "{{.DOCKER_DIR}}/homelab/sops.env"
+        '"{{.SCRIPTS_DIR}}/recovery-export-personal.sh" "{{.DEST}}" --host "{{default "harambe" .HOST}}" {{.CLI_ARGS}}'
+    requires:
+      vars: [DEST]
+    preconditions:
+      - command -v sops
+      - command -v ssh
+      - command -v rsync
+      - test -f "{{.DOCKER_DIR}}/homelab/sops.env"
+      - sh: test -f "{{default .AGE_FILE .AGE_KEY}}"
+        msg: "Age key file not found at {{default .AGE_FILE .AGE_KEY}} (pass AGE_KEY=/path/to/offline-age-key.txt, or run scripts/recovery-export-personal.sh directly without sops)"

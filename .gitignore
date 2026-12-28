@@ -23,5 +23,5 @@ htpasswd
 mise.local.toml
 /Taskfile.yaml
 /Taskfile.yml
-AGENTS.local.md
+*.local.md
 .sisyphus
