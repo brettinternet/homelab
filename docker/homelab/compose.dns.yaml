@@ -46,7 +46,7 @@ services:
   # First run auto-installs the empty replica with the same credentials.
   adguardhome-sync:
     <<: *options
-    image: ghcr.io/bakito/adguardhome-sync:v0.10.2
+    image: ghcr.io/bakito/adguardhome-sync:v0.10.4@sha256:9d75a47a977f45f19602ceb6a0c739541100d4c9d33b2663f8b0609a84b21d73
     container_name: adguardhome-sync
     depends_on: [adguard]
     command: run
