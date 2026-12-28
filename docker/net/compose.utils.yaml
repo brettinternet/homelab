@@ -12,6 +12,11 @@ services:
     <<: *options
     image: ghcr.io/gethomepage/homepage:v2.9.1
     container_name: homepage
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    pids_limit: 128
     environment:
       <<: *environment
       PUID: "${PUID}"
@@ -41,4 +46,5 @@ services:
       traefik.enable: "true"
       traefik.http.routers.homepage.rule: Host(`dashboard.${PRIVATE_DOMAIN}`)
       traefik.http.routers.homepage.entrypoints: websecure
+      traefik.http.routers.homepage.middlewares: basicAuth@docker
       traefik.http.services.homepage.loadbalancer.server.port: 3000

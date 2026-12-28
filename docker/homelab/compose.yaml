@@ -57,6 +57,11 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     read_only: true
     tmpfs: [/run]
+    cap_drop: [ALL]
+    cap_add: [SYS_CHROOT, SETUID, SETGID]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    pids_limit: 64
 
   # Strictly read-only Docker API proxy for the personal agent.
   # Allowlists container list + logs/stats only; explicitly blocks /containers/{id}/json
@@ -85,6 +90,10 @@ services:
     networks: [services, socket-proxy]
     depends_on: [socket-proxy]
     command: serve
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    pids_limit: 128
     environment:
       <<: *environment
       LOG_LEVEL: info
@@ -112,6 +121,11 @@ services:
     <<: *service
     image: cloudflare/cloudflared:2026.12.0
     container_name: cloudflared-tunnel
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    pids_limit: 128
     environment:
       <<: *environment
       # TUNNEL_LOGLEVEL: debug
@@ -146,6 +160,14 @@ services:
       - public-isolated
       - services
     depends_on: [socket-proxy]
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    pids_limit: 256
     logging:
       driver: local
     environment:
@@ -194,8 +216,6 @@ services:
       - --certificatesresolvers.leresolver.acme.storage=/etc/traefik/acme.json
       - --certificatesresolvers.leresolver.acme.email=${ACME_EMAIL}
       # - --certificatesresolvers.leresolver.acme.caserver=https://acme-staging-v02.api.letsencrypt.org/directory
-      # Needed for self-signed TLS backends (Frigate :8971 and local.yaml Proxmox)
-      - --serverstransport.insecureskipverify=true
     healthcheck:
       test: [CMD, traefik, healthcheck, --ping]
       interval: 30s
@@ -205,9 +225,14 @@ services:
     labels:
       traefik.enable: "true"
       traefik.http.middlewares.basicAuth.basicauth.users: "${BASIC_AUTH_USERS}"
+      # Shared allowlists live on traefik itself so cross-container routers never fail open if another app stops.
+      # Matching the connecting IP rejects tunnel traffic (from DOCKER_SUBNET) even if Cloudflare ingress is misconfigured.
+      traefik.http.middlewares.admin-allowlist.ipallowlist.sourcerange: "${VAULTWARDEN_ADMIN_ALLOWED_NETWORKS:?err}"
+      traefik.http.middlewares.lan-allowlist.ipallowlist.sourcerange: "${PRIVATE_ALLOWED_NETWORKS:-${VAULTWARDEN_ADMIN_ALLOWED_NETWORKS:?err},10.1.0.5/32,10.1.2.0/24}"
+      traefik.http.middlewares.trmnl-allowlist.ipallowlist.sourcerange: "${PRIVATE_ALLOWED_NETWORKS:-${VAULTWARDEN_ADMIN_ALLOWED_NETWORKS:?err},10.1.0.5/32,10.1.2.0/24,10.1.4.0/24}"
       traefik.http.routers.traefik.rule: Host(`traefik.${PRIVATE_DOMAIN}`)
       traefik.http.routers.traefik.service: api@internal
-      traefik.http.routers.traefik.middlewares: basicAuth
+      traefik.http.routers.traefik.middlewares: lan-allowlist,basicAuth
       traefik.http.routers.traefik.entrypoints: websecure
       traefik.http.middlewares.default-headers.headers.stsSeconds: "31536000"
       traefik.http.middlewares.default-headers.headers.stsIncludeSubdomains: "true"
@@ -224,6 +249,9 @@ services:
     container_name: herald
     networks: [backup, socket-proxy]
     depends_on: [socket-proxy]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    pids_limit: 128
     environment:
       <<: *environment
       TIMEZONE: "${TIMEZONE}"

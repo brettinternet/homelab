@@ -7,3 +7,10 @@ tls:
   options:
     default:
       minVersion: VersionTLS13
+
+# Scoped skip-verify transport for self-signed HTTPS backends in host-local
+# local.yaml (gateway, proxmox, cockpit, pikvm) instead of global insecureskipverify.
+http:
+  serversTransports:
+    insecure:
+      insecureSkipVerify: true

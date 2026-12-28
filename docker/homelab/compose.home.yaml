@@ -51,14 +51,14 @@ services:
       traefik.docker.network: homelab_infra
       traefik.http.routers.esphome.rule: Host(`esphome.${PRIVATE_DOMAIN}`)
       traefik.http.routers.esphome.entrypoints: websecure
-      traefik.http.routers.esphome.middlewares: basicAuth
+      traefik.http.routers.esphome.middlewares: lan-allowlist@docker,basicAuth@docker
       traefik.http.services.esphome.loadbalancer.server.port: 6052
 
   mosquitto:
     <<: *options
     container_name: mosquitto
     networks: [frigate]
-    image: eclipse-mosquitto:latest
+    image: eclipse-mosquitto:2.1.4-alpine
     ports:
       - 1883:1883
       - 9001:9001
@@ -79,7 +79,7 @@ services:
 
   larapaper-permissions:
     profiles: *profiles
-    image: alpine:latest
+    image: alpine:3.25.1
     container_name: larapaper-permissions
     user: root
     command:
@@ -119,6 +119,7 @@ services:
       traefik.enable: "true"
       traefik.http.routers.larapaper.rule: Host(`trmnl.${PRIVATE_DOMAIN}`)
       traefik.http.routers.larapaper.entrypoints: websecure
+      traefik.http.routers.larapaper.middlewares: trmnl-allowlist@docker
       traefik.http.services.larapaper.loadbalancer.server.port: 8080
     depends_on:
       larapaper-permissions:

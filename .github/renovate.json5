@@ -3,6 +3,7 @@
   "extends": [
     "config:recommended",
     "docker:enableMajor",
+    "docker:pinDigests",
     ":disableRateLimiting",
     ":dependencyDashboard",
     ":semanticCommits",
@@ -27,12 +28,18 @@
   "packageRules": [
     // automerge
     {
-      "description": ["Auto merge Github Actions"],
+      "description": ["Auto merge GitHub Actions after CI passes and cooldown"],
       "matchManagers": ["github-actions"],
       "automerge": true,
-      "automergeType": "branch",
-      "ignoreTests": true,
+      "automergeType": "pr",
+      "minimumReleaseAge": "7 days",
       "matchUpdateTypes": ["minor", "patch"],
+    },
+    {
+      "description": ["Keep own ghcr.io/brettinternet/* images floating"],
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["/^ghcr\\.io\\/brettinternet\\//"],
+      "pinDigests": false,
     },
     {
       "matchDatasources": ["docker"],

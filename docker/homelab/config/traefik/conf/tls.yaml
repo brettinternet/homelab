@@ -6,3 +6,10 @@ tls:
   options:
     default:
       minVersion: VersionTLS13
+
+# Scoped skip-verify transport for self-signed HTTPS backends (Frigate :8971 and
+# host-local Proxmox in local.yaml) instead of global insecureskipverify.
+http:
+  serversTransports:
+    insecure:
+      insecureSkipVerify: true

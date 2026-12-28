@@ -34,7 +34,7 @@ services:
   # Templates live in this repo at docker/net/config/autokuma/templates and are
   # shipped to ${CONFIG_DIR}/autokuma/templates by the docker `up` task.
   autokuma-render:
-    image: busybox
+    image: busybox:1.38.0
     container_name: autokuma-render
     profiles: [monitoring]
     restart: "no"
@@ -93,7 +93,7 @@ services:
   # writable). Runs as PUID so it owns the dirs the config sync creates.
   vesper:
     <<: *options
-    image: ghcr.io/cfbender/vesper:latest # linux/amd64 only
+    image: ghcr.io/cfbender/vesper:latest@sha256:1327841af2d84e4a93788a46cf177f6d493f2f65aa98646fe69b51ceaf5d4472 # linux/amd64 only
     container_name: vesper
     networks: [default, socket-proxy]
     depends_on: [socket-proxy]
@@ -185,10 +185,14 @@ services:
   # Socket is local-only, so this must run on each host.
   autoheal:
     <<: *options
-    image: willfarrell/autoheal:latest
+    image: willfarrell/autoheal:latest@sha256:beb2e87f3868e2fb694bf89e18ca0cda8d7a03c7f6e5a70e21e4ed49357bf5f5
     container_name: autoheal
     networks: [socket-proxy]
     depends_on: [socket-proxy]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    pids_limit: 64
     restart: always
     environment:
       <<: *environment

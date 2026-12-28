@@ -9,38 +9,41 @@ tasks:
       - task: se
 
   se:
-    desc: Add a Secure Enclave age identity for this Mac
+    desc: Add a post-quantum Secure Enclave age identity for this Mac
     platforms: [darwin]
     cmds:
       - mkdir -p {{.AGE_DIR}} && touch {{.AGE_FILE}} && chmod 600 {{.AGE_FILE}}
-      - age-plugin-se keygen --access-control=any-biometry-or-passcode >> {{.AGE_FILE}}
+      - age-plugin-se keygen --pq --access-control=any-biometry-or-passcode >> {{.AGE_FILE}}
       - echo "Add to .sops.yaml, then run task sops:rekey:"
-      - grep '^AGE-PLUGIN-SE-' {{.AGE_FILE}} | age-plugin-se recipients
+      - |-
+        awk '/^# public key \(post-quantum\): age1tagpq1/ {print $NF}' {{.AGE_FILE}}
     status:
-      - grep -q '^AGE-PLUGIN-SE-' {{.AGE_FILE}}
+      - |-
+        grep -q '^# public key (post-quantum): age1tagpq1' {{.AGE_FILE}}
 
   yubikey:
-    desc: Add the connected YubiKey's age identity, generating one if needed (one YubiKey at a time)
+    desc: Add the connected YubiKey's post-quantum age identity, generating one if needed (one YubiKey at a time)
     interactive: true
     cmds:
       - mkdir -p {{.AGE_DIR}} && touch {{.AGE_FILE}} && chmod 600 {{.AGE_FILE}}
       - |-
-        if [ -z "$(age-plugin-yubikey --list)" ]; then
-          age-plugin-yubikey --generate --pin-policy once --touch-policy cached
+        if ! age-plugin-yubikey --list | grep -q '^age1tagpq1'; then
+          age-plugin-yubikey --generate --type tagpq --pin-policy once --touch-policy cached
         fi
       - |-
         age-plugin-yubikey --identity | grep '^AGE-PLUGIN-YUBIKEY-' | while read -r id; do
           grep -qxF "$id" {{.AGE_FILE}} 2>/dev/null || echo "$id" >> {{.AGE_FILE}}
         done
       - echo "Add to .sops.yaml if new, then run task sops:rekey:"
-      - age-plugin-yubikey --list | grep '^age1'
+      - age-plugin-yubikey --list | grep '^age1tagpq1'
     preconditions:
       - sh: '[ "$(age-plugin-yubikey --list-all | grep -c "Serial:")" -eq 1 ]'
         msg: Connect exactly one YubiKey
 
   recovery:
-    desc: Generate an offline recovery age key, eg "task sops:recovery file=/Volumes/USB/homelab-age.txt"
+    desc: Generate an offline post-quantum recovery age key, eg "task sops:recovery file=/Volumes/USB/homelab-age.txt"
     cmds:
+      # age >= v1.4 defaults to ML-KEM-768 + X25519 hybrid PQ (age1pq1...)
       - age-keygen -o {{.file}}
       - echo "Add the public key to .sops.yaml, then run task sops:rekey"
     requires:
@@ -48,6 +51,18 @@ tasks:
     preconditions:
       - sh: test ! -e {{.file}}
         msg: "{{.file}} already exists"
+
+  check-pq:
+    desc: Verify all .sops.yaml age recipients are post-quantum (age1pq1 or age1tagpq1)
+    cmds:
+      - |-
+        classical=$(grep -oE 'age1[0-9a-z]{50,}' {{.SOPS_CONFIG_FILE}} | grep -Ev '^age1(pq|tagpq)1' || true)
+        if [ -n "$classical" ]; then
+          echo "Classical (non-PQ) age recipients found in .sops.yaml:"
+          printf '%s\n' "$classical" | sed 's/^/  /'
+          exit 1
+        fi
+        echo "All .sops.yaml recipients are post-quantum."
 
   verify:
     desc: Check every SOPS file decrypts with the local identities

@@ -39,6 +39,18 @@ git diff --quiet HEAD -- "${files[@]}" ||
 want="$(grep -oE "$recipient_re" "$config_file" | sort -u)"
 [ -n "$want" ] || die "no age recipients in .sops.yaml"
 
+sample_tagpq="$(grep -m1 '^age1tagpq1' <<< "$want" || true)"
+if [ -n "$sample_tagpq" ]; then
+  printf 'k: v\n' | sops --config /dev/null --encrypt --age "$sample_tagpq" --input-type yaml --output-type yaml /dev/stdin >/dev/null 2>&1 ||
+    die "installed sops does not support age1tagpq1 recipients yet; upgrade sops first"
+fi
+
+classical="$(grep -Ev '^age1(pq|tagpq)1' <<< "$want" || true)"
+if [ -n "$classical" ]; then
+  echo "WARNING: classical (non-PQ) recipients in .sops.yaml — ciphertexts remain classically breakable:" >&2
+  printf '  %s\n' "$classical" >&2
+fi
+
 before=()
 for f in "${files[@]}"; do
   grep -q 'ENC\[AES256_GCM' "$f" || die "$f is not encrypted"

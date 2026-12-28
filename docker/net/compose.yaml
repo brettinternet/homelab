@@ -35,6 +35,11 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     read_only: true
     tmpfs: [/run]
+    cap_drop: [ALL]
+    cap_add: [SYS_CHROOT, SETUID, SETGID]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    pids_limit: 64
 
   diun:
     <<: *options
@@ -43,6 +48,10 @@ services:
     networks: [default, socket-proxy]
     depends_on: [socket-proxy]
     command: serve
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    pids_limit: 128
     environment:
       <<: *environment
       LOG_LEVEL: info
@@ -72,6 +81,14 @@ services:
     container_name: traefik
     networks: [default, socket-proxy]
     depends_on: [socket-proxy]
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    pids_limit: 256
     environment:
       <<: *environment
       CF_DNS_API_TOKEN: "${CLOUDFLARE_API_TOKEN:?err}"
@@ -119,8 +136,6 @@ services:
       - --certificatesresolvers.leresolver.acme.storage=/etc/traefik/acme.json
       - --certificatesresolvers.leresolver.acme.email=${ACME_EMAIL}
       # - --certificatesresolvers.leresolver.acme.caserver=https://acme-staging-v02.api.letsencrypt.org/directory
-      # Needed for self-signed TLS backends in local.yaml (gateway, proxmox, cockpit, pikvm)
-      - --serverstransport.insecureskipverify=true
     healthcheck:
       test: [CMD, traefik, healthcheck, --ping]
       interval: 30s

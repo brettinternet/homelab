@@ -42,6 +42,7 @@ services:
       traefik.docker.network: homelab_infra
       traefik.http.routers.scrutiny.rule: Host(`scrutiny.${PRIVATE_DOMAIN}`)
       traefik.http.routers.scrutiny.entrypoints: websecure
+      traefik.http.routers.scrutiny.middlewares: lan-allowlist@docker,basicAuth@docker
       traefik.http.services.scrutiny.loadbalancer.server.port: 8080
 
   # Private read-only Docker API Unix socket for beszel-agent so socket-proxy never
@@ -92,10 +93,14 @@ services:
   # Socket is local-only, so this must run on each host.
   autoheal:
     <<: *options
-    image: willfarrell/autoheal:latest
+    image: willfarrell/autoheal:latest@sha256:beb2e87f3868e2fb694bf89e18ca0cda8d7a03c7f6e5a70e21e4ed49357bf5f5
     container_name: autoheal
     networks: [socket-proxy]
     depends_on: [socket-proxy]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    pids_limit: 64
     restart: always
     environment:
       <<: *environment

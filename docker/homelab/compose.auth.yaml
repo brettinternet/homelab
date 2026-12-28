@@ -23,6 +23,11 @@ services:
     <<: *options
     image: vaultwarden/server:1.37.5
     container_name: vaultwarden
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    pids_limit: 128
     environment:
       <<: *environment
       ADMIN_TOKEN: "${VAULTWARDEN_ADMIN_TOKEN:?err}"
@@ -36,13 +41,12 @@ services:
       traefik.docker.network: homelab_vaultwarden
       traefik.http.routers.vaultwarden.rule: Host(`vault.${PRIVATE_DOMAIN}`)
       traefik.http.routers.vaultwarden.entrypoints: websecure
+      traefik.http.routers.vaultwarden.middlewares: lan-allowlist@docker
       traefik.http.routers.vaultwarden.service: vaultwarden
       traefik.http.routers.vaultwarden-admin.rule: Host(`vault.${PRIVATE_DOMAIN}`) && PathPrefix(`/admin`)
       traefik.http.routers.vaultwarden-admin.entrypoints: websecure
       traefik.http.routers.vaultwarden-admin.service: vaultwarden
-      traefik.http.routers.vaultwarden-admin.middlewares: vaultwarden-admin-allowlist
-      # Matches the connecting IP, so tunnel traffic (from DOCKER_SUBNET) is always rejected
-      traefik.http.middlewares.vaultwarden-admin-allowlist.ipallowlist.sourcerange: "${VAULTWARDEN_ADMIN_ALLOWED_NETWORKS:?err}"
+      traefik.http.routers.vaultwarden-admin.middlewares: admin-allowlist@docker
       traefik.http.services.vaultwarden.loadbalancer.server.port: 80
 
   vaultwarden-backup:
@@ -69,7 +73,7 @@ services:
       ZIP_TYPE: 7z
       ZIP_PASSWORD: "${VAULTWARDEN_BACKUP_ZIP_PASSWORD:?err}"
       BACKUP_FILE_SUFFIX: "%Y%m%d-%H%M%S"
-      BACKUP_KEEP_DAYS: 30
+      BACKUP_KEEP_DAYS: 0
       PING_URL_WHEN_START: "https://hc.${NET_DOMAIN}/ping/${HEALTHCHECKS_VAULTWARDEN_BACKUP_UUID:?err}/start"
       PING_URL_WHEN_SUCCESS: "https://hc.${NET_DOMAIN}/ping/${HEALTHCHECKS_VAULTWARDEN_BACKUP_UUID:?err}"
       PING_URL_WHEN_FAILURE: "https://hc.${NET_DOMAIN}/ping/${HEALTHCHECKS_VAULTWARDEN_BACKUP_UUID:?err}/fail"
@@ -114,6 +118,11 @@ services:
     profiles: [vaultwarden-restore]
     image: vaultwarden/server:1.37.5
     container_name: vaultwarden-restore-server
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    pids_limit: 128
     depends_on:
       vaultwarden-restore:
         condition: service_completed_successfully
@@ -128,6 +137,6 @@ services:
       traefik.docker.network: homelab_vaultwarden
       traefik.http.routers.vaultwarden-restore.rule: Host(`vault-restore.${PRIVATE_DOMAIN}`)
       traefik.http.routers.vaultwarden-restore.entrypoints: websecure
-      traefik.http.routers.vaultwarden-restore.middlewares: vaultwarden-admin-allowlist@docker
+      traefik.http.routers.vaultwarden-restore.middlewares: admin-allowlist@docker
       traefik.http.services.vaultwarden-restore.loadbalancer.server.port: 80
     restart: "no"

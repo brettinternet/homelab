@@ -1,6 +1,7 @@
 type = "http"
 name = "Scrutiny"
 url = "https://scrutiny.@@HOMELAB_PRIVATE_DOMAIN@@"
+accepted_statuscodes = ["200-299", "401"] # behind Traefik basicAuth; 401 proves it is serving
 parent_name = "group-infra"
 interval = 60
 max_retries = 3

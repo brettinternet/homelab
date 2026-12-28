@@ -39,5 +39,6 @@ services:
       traefik.enable: "true"
       traefik.docker.network: homelab_infra
       traefik.http.routers.valheim5.rule: Host(`swaziheim.${PRIVATE_DOMAIN}`)
+      traefik.http.routers.valheim5.middlewares: lan-allowlist@docker
       traefik.http.services.valheim5.loadbalancer.server.port: 9001
       traefik.http.routers.valheim5.entrypoints: websecure

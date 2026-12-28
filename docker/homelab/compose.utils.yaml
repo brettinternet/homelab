@@ -11,6 +11,11 @@ services:
     <<: *options
     image: ghcr.io/mealie-recipes/mealie:v3.32.0
     container_name: mealie
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1g
+    pids_limit: 256
     environment:
       <<: *environment
       PUID: "${PUID}"
@@ -37,6 +42,11 @@ services:
     container_name: atuin
     command: start
     user: "${PUID}:${PGID}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    pids_limit: 128
     depends_on:
       atuin-postgres:
         condition: service_healthy
@@ -53,6 +63,7 @@ services:
       traefik.docker.network: homelab_infra
       traefik.http.routers.atuin.rule: Host(`sh.${PRIVATE_DOMAIN}`)
       traefik.http.routers.atuin.entrypoints: websecure
+      traefik.http.routers.atuin.middlewares: lan-allowlist@docker
       traefik.http.services.atuin.loadbalancer.server.port: 8888
 
   atuin-postgres:
@@ -78,6 +89,11 @@ services:
     <<: *options
     container_name: linkding
     image: ghcr.io/sissbruecker/linkding:1.47.0
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    pids_limit: 256
     volumes:
       - "${CONFIG_DIR}/linkding:/etc/linkding/data"
     # linkding ships its own HEALTHCHECK (curl /health); just enable autoheal
@@ -95,6 +111,11 @@ services:
     networks: [services, db-miniflux]
     container_name: miniflux
     image: ghcr.io/miniflux/miniflux:2.3.6
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    pids_limit: 128
     depends_on:
       miniflux-postgres:
         condition: service_healthy
@@ -162,7 +183,7 @@ services:
   sparkyfitness-server:
     <<: *options
     networks: [services, db-private]
-    image: codewithcj/sparkyfitness_server:latest
+    image: codewithcj/sparkyfitness_server:v1.14.1
     container_name: sparkyfitness-server
     depends_on:
       sparkyfitness-db:
@@ -190,7 +211,7 @@ services:
 
   sparkyfitness-frontend:
     <<: *options
-    image: codewithcj/sparkyfitness:latest
+    image: codewithcj/sparkyfitness:v1.14.1
     container_name: sparkyfitness-frontend
     depends_on:
       - sparkyfitness-server
@@ -204,12 +225,13 @@ services:
       traefik.docker.network: homelab_services
       traefik.http.routers.sparkyfitness.rule: Host(`fit.${PRIVATE_DOMAIN}`)
       traefik.http.routers.sparkyfitness.entrypoints: websecure
+      traefik.http.routers.sparkyfitness.middlewares: lan-allowlist@docker
       traefik.http.services.sparkyfitness.loadbalancer.server.port: 80
 
   gickup:
     <<: *options
     networks: [backup]
-    image: buddyspencer/gickup:latest
+    image: buddyspencer/gickup:0.10.48
     container_name: gickup
     command: [/gickup/conf.yaml]
     environment:
@@ -225,7 +247,7 @@ services:
   gickup-priv:
     <<: *options
     networks: [backup]
-    image: buddyspencer/gickup:latest
+    image: buddyspencer/gickup:0.10.48
     container_name: gickup-priv
     command: [/gickup/conf.yaml]
     environment:

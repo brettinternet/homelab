@@ -36,7 +36,7 @@ volumes:
 services:
   icloud:
     <<: *options
-    image: mandarons/icloud-drive
+    image: mandarons/icloud-drive:2.5.0
     container_name: icloud
     environment:
       <<: *environment

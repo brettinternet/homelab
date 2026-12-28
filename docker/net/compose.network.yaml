@@ -29,9 +29,14 @@ services:
 
   adguard:
     <<: *options
-    image: adguard/adguardhome:latest
+    image: adguard/adguardhome:v1.0.3
     container_name: adguard
     hostname: adguard
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    pids_limit: 128
     ports:
       - 53:53/tcp
       - 53:53/udp

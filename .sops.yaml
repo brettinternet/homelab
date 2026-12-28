@@ -1,3 +1,11 @@
+# Post-quantum migration note (public repo):
+# Current recipients are classical (P-256 / X25519). age-plugin-se (--pq),
+# age-plugin-yubikey (--type tagpq), and age v1.4 (age1pq1) all support PQ,
+# and native age1tagpq1 parsing is merged on getsops/sops main (unreleased in
+# v3.13.3). Once a SOPS release ships age1tagpq1 support:
+#   1. Regenerate all recipients with `task sops:se`, `task sops:yubikey`, `task sops:recovery`
+#   2. Replace every recipient below (any remaining classical key breaks PQ safety)
+#   3. Run `task sops:rekey` and `task sops:check-pq`, then rotate secret values
 creation_rules:
   - path_regex: ansible/.*\.sops\.ya?ml
     unencrypted_regex: "^(kind)$"
