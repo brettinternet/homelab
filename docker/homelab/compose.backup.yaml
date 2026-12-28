@@ -116,7 +116,7 @@ services:
       - /bin/sh
       - -c
       - |
-        dbs="homeassistant/home-assistant_v2.db homeassistant/zigbee.db frigate/frigate.db linkding/db.sqlite3 mealie/mealie.db larapaper/database/database.sqlite seerr/db/db.sqlite3 tautulli/tautulli.db calibre-web/app.db slackbot/aichat_context.db agent/app.sqlite agent/session.sqlite agent-family/app.sqlite agent-family/session.sqlite"
+        dbs="homeassistant/home-assistant_v2.db homeassistant/zigbee.db frigate/frigate.db linkding/db.sqlite3 mealie/mealie.db larapaper/database/database.sqlite seerr/db/db.sqlite3 tautulli/tautulli.db calibre-web/app.db slackbot/aichat_context.db agent/app.sqlite agent/session.sqlite agent-family/app.sqlite agent-family/session.sqlite pi-roam/data/pi/pis/default/server/store.sqlite"
         sh /config/snapshot-sqlite.sh $$dbs || true
         printf '55 23 * * * /bin/sh /config/snapshot-sqlite.sh %s\n' "$$dbs" > /etc/crontabs/root
         exec crond -f -l 8
@@ -130,6 +130,7 @@ services:
       - "${CONFIG_DIR}/larapaper:/data/larapaper"
       - "${CONFIG_DIR}/linkding:/data/linkding"
       - "${CONFIG_DIR}/mealie:/data/mealie"
+      - "${CONFIG_DIR}/pi-roam:/data/pi-roam"
       - "${CONFIG_DIR}/seerr:/data/seerr"
       - "${CONFIG_DIR}/slackbot:/data/slackbot"
       - "${CONFIG_DIR}/sqlite-backups:/data/sqlite-backups"
@@ -172,12 +173,15 @@ services:
         --exclude=/data/agent-family/app.sqlite*
         --exclude=/data/agent-family/session.sqlite*
         --exclude=/data/agent-family/owner.sqlite*
+        --exclude=/data/pi-roam/data/cache
+        --exclude=/data/pi-roam/data/pi/pis/default/server/*.sqlite*
+        --exclude=/data/pi-roam/data/pi/pis/default/workers/*/store.sqlite*
         --verbose
       # Retention forget + prune runs off-host via Noon (`task backup:prune`) so
       # the host backup key can be restricted to append-only.
       PRE_COMMANDS: |-
         curl -fsS -m 10 --retry 5 -o /dev/null "https://hc.${NET_DOMAIN}/ping/${HEALTHCHECKS_RESTIC_REMOTE_BACKUP_UUID}/start"
-        for rel in homeassistant/home-assistant_v2.db homeassistant/zigbee.db frigate/frigate.db linkding/db.sqlite3 mealie/mealie.db larapaper/database/database.sqlite seerr/db/db.sqlite3 tautulli/tautulli.db calibre-web/app.db slackbot/aichat_context.db agent/app.sqlite agent/session.sqlite agent-family/app.sqlite agent-family/session.sqlite; do
+        for rel in homeassistant/home-assistant_v2.db homeassistant/zigbee.db frigate/frigate.db linkding/db.sqlite3 mealie/mealie.db larapaper/database/database.sqlite seerr/db/db.sqlite3 tautulli/tautulli.db calibre-web/app.db slackbot/aichat_context.db agent/app.sqlite agent/session.sqlite agent-family/app.sqlite agent-family/session.sqlite pi-roam/data/pi/pis/default/server/store.sqlite; do
           [ ! -f "/data/$$rel" ] || { test -s "/data/sqlite-backups/$$rel" && find "/data/sqlite-backups/$$rel" -mmin -1500 | grep -q .; }
         done
         for db in atuin miniflux sparkyfitness_db; do test -s "/data/postgres-backups/$$db.sql" && find "/data/postgres-backups/$$db.sql" -mmin -1500 | grep -q .; done
@@ -203,6 +207,7 @@ services:
       - "${CONFIG_DIR}/mealie:/data/mealie:ro"
       - "${CONFIG_DIR}/mosquitto:/data/mosquitto:ro"
       - "${CONFIG_DIR}/nzbget:/data/nzbget:ro"
+      - "${CONFIG_DIR}/pi-roam:/data/pi-roam:ro"
       - "${CONFIG_DIR}/postgres-backups:/data/postgres-backups:ro"
       - "${CONFIG_DIR}/prowlarr/Backups/scheduled:/data/prowlarr-backups:ro"
       - "${CONFIG_DIR}/radarr/Backups/scheduled:/data/radarr-backups:ro"
@@ -285,6 +290,7 @@ services:
       - "${CONFIG_DIR}/mealie:/data/mealie"
       - "${CONFIG_DIR}/mosquitto:/data/mosquitto"
       - "${CONFIG_DIR}/nzbget:/data/nzbget"
+      - "${CONFIG_DIR}/pi-roam:/data/pi-roam"
       - "${CONFIG_DIR}/postgres-backups:/data/postgres-backups"
       - "${CONFIG_DIR}/prowlarr/Backups/scheduled:/data/prowlarr-backups"
       - "${CONFIG_DIR}/radarr/Backups/scheduled:/data/radarr-backups"

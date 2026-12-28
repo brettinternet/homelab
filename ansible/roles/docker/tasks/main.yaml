@@ -60,6 +60,15 @@
   when: docker__requires_mounts_for | length == 0
   notify: Reload systemd
 
+- name: Ensure host directories for container bind mounts exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0755"
+  loop: "{{ docker__host_dirs }}"
+
 - name: Enable docker
   ansible.builtin.systemd:
     name: docker

@@ -42,6 +42,8 @@ snapraid__daemon_net_acl: +10.1.0.5
 
 docker__requires_mounts_for:
   - /mnt/storage
+docker__host_dirs:
+  - /var/lib/plex-transcode
 
 # Inbound host firewall allowlist (Docker-published ports traverse forward, not input).
 firewall__input_rules:

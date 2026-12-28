@@ -5,3 +5,5 @@ docker__prune_calendar: "Sun *-*-* 04:00:00"
 docker__prune_until: "168h"
 # Filesystem paths that must be mounted before docker.service starts.
 docker__requires_mounts_for: []
+# Host directories to pre-create (owned by ansible_user) for container bind mounts.
+docker__host_dirs: []
