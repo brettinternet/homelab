@@ -45,3 +45,52 @@ tasks:
       - test -f "{{.DOCKER_DIR}}/homelab/sops.env"
       - sh: test -f "{{default .AGE_FILE .AGE_KEY}}"
         msg: "Age key file not found at {{default .AGE_FILE .AGE_KEY}} (pass AGE_KEY=/path/to/offline-age-key.txt, or run scripts/recovery-export-personal.sh directly without sops)"
+
+  print-guide:
+    desc: Render a local markdown guide (default docs/emergency-guide.local.md) to print-styled HTML and open it in the browser
+    vars:
+      GUIDE_FILE: '{{default "docs/emergency-guide.local.md" .FILE}}'
+    cmds:
+      - |
+        dir="$(mktemp -d -t emergency-guide.XXXXXX)"
+        chmod 700 "$dir"
+        out="${dir}/emergency-guide.html"
+        GUIDE_FILE="{{.GUIDE_FILE}}" OUT_FILE="$out" bun -e '
+          const md = await Bun.file(process.env.GUIDE_FILE).text();
+          const body = Bun.markdown.html(md, { tables: true, tasklists: true, strikethrough: true });
+          const html = `<!doctype html>
+        <html lang="en">
+        <head>
+        <meta charset="utf-8">
+        <title>In Case of Emergency</title>
+        <style>
+          body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; max-width: 720px; margin: 24px auto; line-height: 1.5; color: #111; }
+          table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 0.95em; }
+          th, td { border: 1px solid #999; padding: 6px 8px; text-align: left; vertical-align: top; }
+          blockquote { border-left: 4px solid #333; margin: 12px 0; padding: 6px 12px; background: #f5f5f5; }
+          pre, code { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 0.88em; background: #f4f4f4; padding: 1px 4px; }
+          pre { padding: 10px; overflow-x: auto; white-space: pre-wrap; word-break: break-word; }
+          hr { border: none; border-top: 1px solid #ccc; margin: 18px 0; }
+          input[type="checkbox"] { margin-right: 6px; }
+          @media print {
+            h1 { break-before: page; }
+            h1:first-of-type { break-before: auto; }
+            table, blockquote, pre { break-inside: avoid; }
+          }
+        </style>
+        </head>
+        <body>${body}</body>
+        </html>`;
+          await Bun.write(process.env.OUT_FILE, html, { mode: 0o600 });
+        '
+        echo "Rendered: $out"
+        echo "Print with Cmd+P (delete $dir when done)."
+        if command -v open >/dev/null 2>&1; then
+          open "$out"
+        elif command -v xdg-open >/dev/null 2>&1; then
+          xdg-open "$out"
+        fi
+    preconditions:
+      - command -v bun
+      - sh: test -f "{{.GUIDE_FILE}}"
+        msg: "Guide not found at {{.GUIDE_FILE}} (pass FILE=/path/to/guide.md)"
