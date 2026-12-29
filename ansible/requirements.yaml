@@ -5,7 +5,7 @@ collections:
   - name: community.general
     version: 14.1.0
   - name: community.sops
-    version: 2.5.1
+    version: 2.5.2
   # https://github.com/kewlfft/ansible-aur
   - name: kewlfft.aur
     version: 0.13.0
