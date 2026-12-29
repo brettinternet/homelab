@@ -38,7 +38,7 @@ services:
 
   esphome:
     <<: *options
-    image: ghcr.io/esphome/esphome:2026.11.2
+    image: ghcr.io/esphome/esphome:2026.12.3@sha256:ea612bdd139049795a2198cf11535867a393342de2e4c131d3d776be808cfa22
     container_name: esphome
     networks: [infra]
     environment:
