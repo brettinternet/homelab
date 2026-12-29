@@ -69,7 +69,7 @@ services:
   atuin-postgres:
     <<: *options
     networks: [db-private]
-    image: postgres:18.7-alpine
+    image: postgres:19.0-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
     container_name: atuin-postgres
     environment:
       <<: *environment
@@ -149,7 +149,7 @@ services:
   miniflux-postgres:
     <<: *options
     networks: [db-miniflux]
-    image: postgres:18.7-alpine
+    image: postgres:19.0-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
     container_name: miniflux-postgres
     environment:
       <<: *environment
@@ -170,7 +170,7 @@ services:
   sparkyfitness-db:
     <<: *options
     networks: [db-private]
-    image: postgres:18.7-alpine
+    image: postgres:19.0-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
     container_name: sparkyfitness-db
     environment:
       <<: *environment
