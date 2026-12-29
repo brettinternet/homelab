@@ -220,7 +220,7 @@ services:
   # Attached ONLY to agent-browser-internal (internal: true); sole egress path is agent-browser-egress-proxy.
   agent-playwright-browser:
     <<: *options
-    image: mcr.microsoft.com/playwright/mcp:v0.0.68
+    image: mcr.microsoft.com/playwright/mcp:v0.0.88@sha256:e2b408bd18452f9fcdbdda0d00c8377c430aaa6525cdc647e06557e4ec240fd3
     container_name: agent-playwright-browser
     networks: [agent-browser-internal]
     depends_on: [agent-browser-egress-proxy]
