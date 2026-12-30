@@ -91,7 +91,7 @@ services:
 
   larapaper:
     <<: *options
-    image: ghcr.io/usetrmnl/larapaper:0.51.0
+    image: ghcr.io/usetrmnl/larapaper:0.54.0@sha256:10db940b8940fc08b3cb95ee1a44ef7e6ba98c0888499a230dcae8c4280dea5f
     container_name: larapaper
     networks: [default]
     environment:
