@@ -38,7 +38,7 @@ services:
   atuin:
     <<: *options
     networks: [infra, db-private]
-    image: ghcr.io/atuinsh/atuin:18.26.0
+    image: ghcr.io/atuinsh/atuin:18.30.0@sha256:b96e111dbaecf88c0ced3249fb7c70f34e7cd3fb943ab3b4472dd42ed0b4c5d9
     container_name: atuin
     command: start
     user: "${PUID}:${PGID}"
